@@ -1,156 +1,104 @@
 'use client';
 
 import { useState } from 'react';
-import { vehicles } from '@/lib/mockData';
-import { Car, Search, Plus, User, Calendar, Palette } from 'lucide-react';
+import Link from 'next/link';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Search, Plus } from 'lucide-react';
+import { api, date, STATUS_BADGE, STATUS_LABEL } from '@/lib/api';
+import { useMe } from '@/lib/useMe';
+import { ErrorBox, Field, Modal, inputStyle } from '@/components/ui';
 
-const brandColors: Record<string, string> = {
-  Toyota: '#eb0a1e', Ford: '#003476', Honda: '#cc0000',
-  Volkswagen: '#001e50', Renault: '#efdf00', Hyundai: '#002c5f',
+type Vehicle = {
+  id: string; plate: string; vin: string | null; brand: string; model: string; year: number; color: string | null;
+  customer: { fullName: string; phone: string };
+  lastJob: { createdAt: string; status: string } | null;
 };
 
 export default function VehiclesPage() {
   const [search, setSearch] = useState('');
+  const [creating, setCreating] = useState(false);
+  const { can } = useMe();
 
-  const filtered = vehicles.filter(v =>
-    v.plate.toLowerCase().includes(search.toLowerCase()) ||
-    v.brand.toLowerCase().includes(search.toLowerCase()) ||
-    v.customerName.toLowerCase().includes(search.toLowerCase()) ||
-    v.model.toLowerCase().includes(search.toLowerCase())
-  );
+  const { data, error, isLoading } = useQuery({
+    queryKey: ['vehicles', search],
+    queryFn: () => api<{ items: Vehicle[]; total: number }>(`/api/vehicles?pageSize=100&search=${encodeURIComponent(search)}`),
+  });
 
   return (
     <div className="page-content">
-      <div className="page-header animate-fade-in-up">
+      <div className="page-header">
         <div>
           <h1 className="page-title">Vehicles</h1>
-          <p className="page-subtitle">{vehicles.length} registered vehicles in the system</p>
+          <p className="page-subtitle">{data?.total ?? 0} registered vehicles · open a vehicle to see its full service history</p>
         </div>
-        <button id="add-vehicle-btn" className="btn-primary">
-          <Plus size={16} />
-          Add Vehicle
-        </button>
+        {can('vehicle:write') && <button className="btn-primary" onClick={() => setCreating(true)}><Plus size={16} /> Add Vehicle</button>}
       </div>
 
-      {/* Search */}
-      <div className="glass-card animate-fade-in-up delay-1" style={{ padding: '16px 20px', marginBottom: '20px' }}>
+      <div className="glass-card" style={{ padding: '12px 16px', marginBottom: 20 }}>
         <div style={{ position: 'relative' }}>
-          <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-          <input
-            id="vehicle-search"
-            type="text"
-            className="search-input"
-            placeholder="Search by plate, brand, model or customer..."
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            style={{ width: '100%' }}
-          />
+          <Search size={15} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+          <input className="search-input" placeholder="Plate, VIN, brand, owner…" value={search} onChange={e => setSearch(e.target.value)} style={{ width: '100%' }} />
         </div>
+      </div>
+      <ErrorBox error={error} />
+
+      <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
+        <table className="data-table">
+          <thead><tr><th>Plate</th><th>Vehicle</th><th>Owner</th><th>Last service</th><th></th></tr></thead>
+          <tbody>
+            {data?.items.map(v => (
+              <tr key={v.id}>
+                <td style={{ fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '0.04em' }}>{v.plate}</td>
+                <td>{v.brand} {v.model} <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>({v.year}{v.color ? `, ${v.color}` : ''})</span></td>
+                <td>{v.customer.fullName}<div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{v.customer.phone}</div></td>
+                <td>{v.lastJob ? <>{date(v.lastJob.createdAt)} <span className={`badge ${STATUS_BADGE[v.lastJob.status]}`}>{STATUS_LABEL[v.lastJob.status]}</span></> : '—'}</td>
+                <td><Link href={`/vehicles/${v.id}`} className="btn-ghost" style={{ padding: '5px 10px', fontSize: 12 }}>History</Link></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {isLoading && <div style={{ padding: 40, textAlign: 'center' }}>Loading…</div>}
       </div>
 
-      {/* Vehicles Table */}
-      <div className="glass-card animate-fade-in-up delay-2" style={{ padding: '0', overflow: 'hidden' }}>
-        <div style={{ padding: '16px 24px', borderBottom: '1px solid var(--border-color)' }}>
-          <span style={{ fontSize: '14px', color: 'var(--text-muted)' }}>
-            Showing {filtered.length} of {vehicles.length} vehicles
-          </span>
-        </div>
-        <div style={{ overflowX: 'auto' }}>
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>License Plate</th>
-                <th>Brand & Model</th>
-                <th>Year</th>
-                <th>Color</th>
-                <th>Owner</th>
-                <th>Last Service</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((vehicle, i) => (
-                <tr key={vehicle.id} className={`animate-fade-in delay-${i % 3}`}>
-                  <td>
-                    <div style={{
-                      background: 'rgba(59,130,246,0.1)',
-                      border: '1px solid rgba(59,130,246,0.2)',
-                      borderRadius: '8px',
-                      padding: '5px 10px',
-                      fontSize: '13px',
-                      fontWeight: 700,
-                      color: '#60a5fa',
-                      display: 'inline-block',
-                      letterSpacing: '0.05em',
-                    }}>
-                      {vehicle.plate}
-                    </div>
-                  </td>
-                  <td>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <div style={{
-                        width: '32px', height: '32px', borderRadius: '8px',
-                        background: `${brandColors[vehicle.brand] || '#334155'}22`,
-                        border: `1px solid ${brandColors[vehicle.brand] || '#334155'}44`,
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        flexShrink: 0,
-                      }}>
-                        <Car size={14} color={brandColors[vehicle.brand] || '#94a3b8'} />
-                      </div>
-                      <div>
-                        <div style={{ fontWeight: 600, fontSize: '14px', color: 'var(--text-primary)' }}>{vehicle.brand}</div>
-                        <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{vehicle.model}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <Calendar size={13} color="var(--text-muted)" />
-                      {vehicle.year}
-                    </div>
-                  </td>
-                  <td>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <div style={{
-                        width: '14px', height: '14px', borderRadius: '50%',
-                        background: vehicle.color.toLowerCase() === 'white' ? '#e5e7eb' :
-                          vehicle.color.toLowerCase() === 'black' ? '#1f2937' :
-                          vehicle.color.toLowerCase() === 'silver' ? '#9ca3af' :
-                          vehicle.color.toLowerCase() === 'blue' ? '#3b82f6' :
-                          vehicle.color.toLowerCase() === 'red' ? '#ef4444' : '#6b7280',
-                        border: '1px solid rgba(255,255,255,0.2)',
-                        flexShrink: 0,
-                      }} />
-                      <Palette size={12} color="var(--text-muted)" />
-                      {vehicle.color}
-                    </div>
-                  </td>
-                  <td>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <div className="avatar" style={{ width: '26px', height: '26px', fontSize: '10px' }}>
-                        {vehicle.customerName.split(' ').map(n => n[0]).join('').slice(0, 2)}
-                      </div>
-                      <span style={{ fontSize: '13px', color: 'var(--text-primary)' }}>{vehicle.customerName}</span>
-                    </div>
-                  </td>
-                  <td style={{ fontSize: '13px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <User size={12} color="var(--text-muted)" />
-                      {vehicle.lastService}
-                    </div>
-                  </td>
-                  <td>
-                    <div style={{ display: 'flex', gap: '6px' }}>
-                      <button className="btn-ghost" style={{ padding: '5px 10px', fontSize: '12px' }}>Details</button>
-                      <button className="btn-primary" style={{ padding: '5px 10px', fontSize: '12px' }}>New Service</button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      {creating && <VehicleModal onClose={() => setCreating(false)} />}
     </div>
+  );
+}
+
+function VehicleModal({ onClose }: { onClose: () => void }) {
+  const qc = useQueryClient();
+  const [customerSearch, setCustomerSearch] = useState('');
+  const [form, setForm] = useState({ customerId: '', plate: '', vin: '', brand: '', model: '', year: String(new Date().getFullYear()), color: '' });
+  const customers = useQuery({
+    queryKey: ['customers', 'picker', customerSearch],
+    queryFn: () => api<{ items: { id: string; fullName: string; phone: string }[] }>(`/api/customers?pageSize=20&search=${encodeURIComponent(customerSearch)}`),
+  });
+  const m = useMutation({
+    mutationFn: () => api('/api/vehicles', { method: 'POST', json: form }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['vehicles'] }); qc.invalidateQueries({ queryKey: ['customers'] }); onClose(); },
+  });
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [k]: e.target.value });
+  const details = (m.error as { details?: Record<string, string[]> } | null)?.details ?? {};
+
+  return (
+    <Modal title="Add Vehicle" onClose={onClose}>
+      <ErrorBox error={m.error} />
+      <Field label="Find owner"><input className="form-input" style={inputStyle} value={customerSearch} onChange={e => setCustomerSearch(e.target.value)} /></Field>
+      <Field label="Owner" error={details.customerId?.[0]}>
+        <select className="form-input" style={inputStyle} value={form.customerId} onChange={set('customerId')}>
+          <option value="">Select…</option>
+          {customers.data?.items.map(c => <option key={c.id} value={c.id}>{c.fullName} ({c.phone})</option>)}
+        </select>
+      </Field>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        <Field label="Plate" error={details.plate?.[0]}><input className="form-input" style={inputStyle} value={form.plate} onChange={set('plate')} /></Field>
+        <Field label="VIN (optional)" error={details.vin?.[0]}><input className="form-input" style={inputStyle} value={form.vin} onChange={set('vin')} /></Field>
+        <Field label="Brand" error={details.brand?.[0]}><input className="form-input" style={inputStyle} value={form.brand} onChange={set('brand')} /></Field>
+        <Field label="Model" error={details.model?.[0]}><input className="form-input" style={inputStyle} value={form.model} onChange={set('model')} /></Field>
+        <Field label="Year" error={details.year?.[0]}><input className="form-input" style={inputStyle} value={form.year} onChange={set('year')} /></Field>
+        <Field label="Colour"><input className="form-input" style={inputStyle} value={form.color} onChange={set('color')} /></Field>
+      </div>
+      <button className="btn-primary" style={{ width: '100%', justifyContent: 'center' }} disabled={m.isPending} onClick={() => m.mutate()}>Save</button>
+    </Modal>
   );
 }

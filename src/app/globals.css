@@ -497,3 +497,8 @@ body {
   color: white;
   flex-shrink: 0;
 }
+
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media print { .sidebar, .no-print { display: none !important; } .main-content { margin: 0 !important; } .print-area { background: white !important; color: black !important; box-shadow: none !important; } }
+

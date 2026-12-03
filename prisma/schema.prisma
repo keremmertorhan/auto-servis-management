@@ -1,0 +1,268 @@
+// Database schema for AutoServis Pro.
+// Design notes are documented in docs/04-database-design.md.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  RECEPTIONIST
+  TECHNICIAN
+}
+
+enum JobStatus {
+  PENDING
+  IN_PROGRESS
+  WAITING_PARTS
+  COMPLETED
+  INVOICED
+  CANCELLED
+}
+
+enum LineItemType {
+  LABOR
+  PART
+}
+
+enum InvoiceStatus {
+  ISSUED
+  PAID
+  VOID
+}
+
+/// A physical workshop branch. Users and jobs belong to a location so the
+/// system can be extended to several branches without a schema redesign.
+model Location {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @unique
+  address   String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  users User[]
+  jobs  ServiceJob[]
+
+  @@map("locations")
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  username     String   @unique
+  fullName     String   @map("full_name")
+  passwordHash String   @map("password_hash")
+  role         Role
+  isActive     Boolean  @default(true) @map("is_active")
+  locationId   String   @map("location_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  location        Location           @relation(fields: [locationId], references: [id])
+  sessions        Session[]
+  assignedJobs    ServiceJob[]       @relation("JobTechnician")
+  createdJobs     ServiceJob[]       @relation("JobCreator")
+  statusChanges   JobStatusHistory[]
+  issuedInvoices  Invoice[]
+  auditLogs       AuditLog[]
+
+  @@map("users")
+}
+
+/// Server-side session. Only the SHA-256 hash of the token is stored, so a
+/// leaked database dump cannot be used to hijack active sessions.
+model Session {
+  id        String   @id // sha256(token), hex
+  userId    String   @map("user_id") @db.Uuid
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model Customer {
+  id        String   @id @default(uuid()) @db.Uuid
+  fullName  String   @map("full_name")
+  phone     String
+  email     String?
+  address   String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  vehicles Vehicle[]
+
+  @@index([fullName])
+  @@index([phone])
+  @@map("customers")
+}
+
+model Vehicle {
+  id           String   @id @default(uuid()) @db.Uuid
+  customerId   String   @map("customer_id") @db.Uuid
+  plate        String   @unique
+  vin          String?  @unique
+  brand        String
+  model        String
+  year         Int
+  color        String?
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  customer Customer     @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  jobs     ServiceJob[]
+
+  @@index([customerId])
+  @@map("vehicles")
+}
+
+/// Catalogue of parts and standard labour operations with their current price.
+model Part {
+  id        String   @id @default(uuid()) @db.Uuid
+  sku       String   @unique
+  name      String
+  unitPrice Decimal  @map("unit_price") @db.Decimal(10, 2)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  lineItems JobLineItem[]
+
+  @@map("parts")
+}
+
+model ServiceJob {
+  id            String    @id @default(uuid()) @db.Uuid
+  jobNumber     Int       @unique @default(autoincrement()) @map("job_number")
+  vehicleId     String    @map("vehicle_id") @db.Uuid
+  locationId    String    @map("location_id") @db.Uuid
+  technicianId  String?   @map("technician_id") @db.Uuid
+  createdById   String    @map("created_by_id") @db.Uuid
+  description   String
+  mileage       Int?
+  status        JobStatus @default(PENDING)
+  /// Incremented on every update; used for optimistic concurrency control.
+  version       Int       @default(1)
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  completedAt   DateTime? @map("completed_at")
+
+  vehicle       Vehicle            @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  location      Location           @relation(fields: [locationId], references: [id])
+  technician    User?              @relation("JobTechnician", fields: [technicianId], references: [id])
+  createdBy     User               @relation("JobCreator", fields: [createdById], references: [id])
+  lineItems     JobLineItem[]
+  statusHistory JobStatusHistory[]
+  invoices      Invoice[]
+
+  @@index([vehicleId, createdAt])
+  @@index([locationId, status])
+  @@index([technicianId, status])
+  @@index([updatedAt])
+  @@map("service_jobs")
+}
+
+model JobLineItem {
+  id          String       @id @default(uuid()) @db.Uuid
+  jobId       String       @map("job_id") @db.Uuid
+  partId      String?      @map("part_id") @db.Uuid
+  type        LineItemType
+  description String
+  quantity    Decimal      @db.Decimal(10, 2)
+  unitPrice   Decimal      @map("unit_price") @db.Decimal(10, 2)
+  createdAt   DateTime     @default(now()) @map("created_at")
+
+  job  ServiceJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  part Part?      @relation(fields: [partId], references: [id])
+
+  @@index([jobId])
+  @@map("job_line_items")
+}
+
+/// Append-only log of status transitions (who changed what and when).
+model JobStatusHistory {
+  id          String     @id @default(uuid()) @db.Uuid
+  jobId       String     @map("job_id") @db.Uuid
+  fromStatus  JobStatus? @map("from_status")
+  toStatus    JobStatus  @map("to_status")
+  changedById String     @map("changed_by_id") @db.Uuid
+  changedAt   DateTime   @default(now()) @map("changed_at")
+
+  job       ServiceJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  changedBy User       @relation(fields: [changedById], references: [id])
+
+  @@index([jobId, changedAt])
+  @@map("job_status_history")
+}
+
+/// Issued invoices are immutable. Line descriptions and prices are copied
+/// from the job at issue time (intentional denormalisation, see docs).
+/// A job may have several invoices over time (voided ones are kept for the
+/// audit trail), but at most one that is not VOID. That rule is enforced by
+/// the partial unique index "invoices_one_active_per_job" (see migration SQL).
+model Invoice {
+  id            String        @id @default(uuid()) @db.Uuid
+  number        String        @unique
+  jobId         String        @map("job_id") @db.Uuid
+  issuedById    String        @map("issued_by_id") @db.Uuid
+  customerName  String        @map("customer_name")
+  vehiclePlate  String        @map("vehicle_plate")
+  status        InvoiceStatus @default(ISSUED)
+  subtotal      Decimal       @db.Decimal(12, 2)
+  taxRate       Decimal       @map("tax_rate") @db.Decimal(5, 4)
+  taxAmount     Decimal       @map("tax_amount") @db.Decimal(12, 2)
+  total         Decimal       @db.Decimal(12, 2)
+  issuedAt      DateTime      @default(now()) @map("issued_at")
+  paidAt        DateTime?     @map("paid_at")
+  voidedAt      DateTime?     @map("voided_at")
+
+  job      ServiceJob    @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  issuedBy User          @relation(fields: [issuedById], references: [id])
+  lines    InvoiceLine[]
+
+  @@index([jobId])
+  @@index([status, issuedAt])
+  @@map("invoices")
+}
+
+model InvoiceLine {
+  id          String       @id @default(uuid()) @db.Uuid
+  invoiceId   String       @map("invoice_id") @db.Uuid
+  type        LineItemType
+  description String
+  quantity    Decimal      @db.Decimal(10, 2)
+  unitPrice   Decimal      @map("unit_price") @db.Decimal(10, 2)
+  lineTotal   Decimal      @map("line_total") @db.Decimal(12, 2)
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  @@index([invoiceId])
+  @@map("invoice_lines")
+}
+
+/// Gap-free invoice numbering: one row per year, locked with SELECT ... FOR UPDATE.
+model InvoiceCounter {
+  year       Int @id
+  lastNumber Int @default(0) @map("last_number")
+
+  @@map("invoice_counters")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String   @map("entity_id")
+  details    Json?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}

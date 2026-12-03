@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Car, Lock, User, Eye, EyeOff, Wrench, Shield } from 'lucide-react';
+import { api, ApiError } from '@/lib/api';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -17,14 +18,12 @@ export default function LoginPage() {
     setLoading(true);
     setError('');
 
-    await new Promise(r => setTimeout(r, 800));
-
-    if (username === 'admin' && password === 'admin123') {
-      router.push('/dashboard');
-    } else if (username === 'staff' && password === 'staff123') {
-      router.push('/dashboard');
-    } else {
-      setError('Invalid username or password. Try admin/admin123');
+    try {
+      await api('/api/auth/login', { method: 'POST', json: { username, password } });
+      router.replace('/dashboard');
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Login failed');
       setLoading(false);
     }
   };
@@ -81,7 +80,7 @@ export default function LoginPage() {
         }}>
           <Shield size={15} color="#60a5fa" style={{ marginTop: '1px', flexShrink: 0 }} />
           <div style={{ fontSize: '12px', color: '#93c5fd', lineHeight: '1.6' }}>
-            <strong>Demo:</strong> admin / admin123 &nbsp;|&nbsp; staff / staff123
+            <strong>Demo accounts:</strong> admin / Admin123! &nbsp;|&nbsp; reception / Reception123! &nbsp;|&nbsp; tech1 / Tech123!
           </div>
         </div>
 
@@ -168,7 +167,7 @@ export default function LoginPage() {
         </form>
 
         <p style={{ textAlign: 'center', marginTop: '24px', fontSize: '12px', color: 'var(--text-muted)' }}>
-          AutoServis Pro © 2024 · Workshop Management System
+          AutoServis Pro © 2026 · Workshop Management System
         </p>
       </div>
 

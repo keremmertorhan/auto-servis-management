@@ -1,0 +1,35 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: autoservis
+      POSTGRES_PASSWORD: autoservis
+      POSTGRES_DB: autoservis
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U autoservis -d autoservis"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://autoservis:autoservis@db:5432/autoservis
+      NODE_ENV: production
+      # Allows session cookies over plain HTTP on localhost for local Docker evaluation.
+      # Remove or set to "0" when deploying behind HTTPS in production.
+      INSECURE_COOKIES: "1"
+    ports:
+      - "3000:3000"
+
+volumes:
+  db-data:

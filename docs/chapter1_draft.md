@@ -26,7 +26,7 @@ Small automotive service workshops in particular face several recurring operatio
 
 - **Inefficient appointment and task management:** Without a scheduling system, service bookings are managed verbally or via phone calls, leading to double bookings, missed appointments, and poor workload distribution among technicians.
 
-- **Lack of real-time service status tracking:** Neither the workshop staff nor the customers have visibility into the current status of a repair or service job. This results in unnecessary phone calls and reduces trust.
+- **Lack of near-real-time service status tracking:** Workshop staff lack timely, shared visibility into the current status of a repair or service job without walking across the workshop floor or making phone calls.
 
 - **Manual invoicing and financial tracking:** Invoices are often handwritten or created in basic word processors, making it difficult to maintain accurate financial records or generate business performance reports.
 
@@ -48,10 +48,10 @@ The following specific objectives have been identified to achieve the general go
 
 1. To design and implement a **customer and vehicle management module** that stores and retrieves client profiles and vehicle service histories.
 2. To develop a **service job tracking module** that allows staff to create, assign, and update the status of repair and maintenance orders.
-3. To implement a **dashboard and reporting module** that provides the business owner with a real-time overview of daily operations and basic financial summaries.
-4. To design a **secure authentication system** with role-based access control, distinguishing between administrator and staff user roles.
-5. To build an **invoice generation module** that allows the creation and management of service invoices linked to completed jobs.
-6. To evaluate the developed system against defined functional and non-functional requirements.
+3. To implement a **dashboard and reporting module** that provides near-real-time operational visibility (≤ 5-second status synchronization via polling, as justified in `docs/01-technology-stack.md`) and role-restricted financial summaries.
+4. To design a **secure authentication and server-side RBAC system**, enforcing strict permission boundaries across **Administrator, Receptionist, and Technician** roles.
+5. To build an **atomic invoice generation module** that issues immutable service invoices linked to completed jobs with concurrency protection.
+6. To evaluate the developed system quantitatively against defined functional and non-functional requirements — including response-time benchmarking, concurrency safety tests, and automated UAT/RBAC verification.
 
 ---
 
@@ -63,7 +63,7 @@ This project focuses on the design and implementation of a web-based management 
 
 - Design and development of a full-stack web application including frontend interface, backend logic, and relational database.
 - Implementation of modules for customer management, vehicle management, service order management, invoicing, and operational dashboard.
-- Role-based user access (Administrator, Staff/Technician).
+- Role-based user access enforcing server-side permissions (**Administrator, Receptionist, and Technician**).
 - Basic reporting functionality (daily and monthly service summaries).
 - Deployment of a working prototype for demonstration and evaluation purposes.
 
@@ -100,4 +100,4 @@ The remainder of this thesis is organized as follows:
 
 ---
 
-*This document represents a rough draft of Chapter 1, prepared as part of the first-semester thesis submission. The content is subject to revision and expansion in subsequent stages of the project.*
+*This revised Chapter 1 draft has been aligned with the architectural, database, security, and quantitative evaluation specifications documented in `docs/01-technology-stack.md` through `docs/05-test-and-evaluation-plan.md`.*

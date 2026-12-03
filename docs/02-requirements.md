@@ -52,7 +52,7 @@ Defined as the single source of truth in `src/server/auth/permissions.ts`:
 | `customer:read` / `vehicle:read` / `job:read` | ✅ | ✅ | ✅ |
 | `customer:write` / `vehicle:write` | ✅ | ✅ | ❌ |
 | `job:create` / `job:assign` | ✅ | ✅ | ❌ |
-| `job:updateStatus` / `job:editItems` | ✅ | ✅ *(no)* ❌ | ✅ *(assigned jobs only)* |
+| `job:updateStatus` / `job:editItems` | ✅ | ❌ | ✅ *(assigned jobs only)* |
 | `job:overridePrice` (custom price/item) | ✅ | ❌ | ❌ |
 | `invoice:read` | ✅ | ✅ | ❌ |
 | `invoice:issue` / `invoice:markPaid` / `invoice:void` | ✅ | ❌ | ❌ |

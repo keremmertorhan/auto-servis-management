@@ -83,22 +83,23 @@ sequenceDiagram
     participant DB as PostgreSQL (service_jobs row v=3, COMPLETED)
 
     par Simultaneous requests arrive
-        A->>S: POST /api/jobs/:id/invoice
-        T->>S: POST /api/jobs/:id/status { toStatus: IN_PROGRESS, version: 3 }
+        A->>S: POST /api/jobs/{id}/invoice
+    and
+        T->>S: POST /api/jobs/{id}/status (toStatus=IN_PROGRESS, version=3)
     end
 
-    Note over S,DB: Case 1: Admin acquires pessimistic lock first
-    S->>DB: BEGIN; SELECT ... FROM service_jobs WHERE id = :id FOR UPDATE
-    Note over DB: Row is locked; Technician's UPDATE blocks or reads after commit
-    S->>DB: Lock invoice_counters FOR UPDATE → next INV-2026-000001
+    Note over S,DB: Case 1 - Admin acquires pessimistic lock first
+    S->>DB: BEGIN + SELECT service_jobs WHERE id = {id} FOR UPDATE
+    Note over DB: Row is locked, Technician UPDATE blocks until commit
+    S->>DB: Lock invoice_counters FOR UPDATE -> next INV-2026-000001
     S->>DB: INSERT invoice + invoice_lines (snapshot)
     S->>DB: UPDATE service_jobs SET status='INVOICED', version=4
     S->>DB: COMMIT (releases row lock)
 
     Note over S,DB: Technician transaction now executes
-    S->>DB: UPDATE service_jobs SET status='IN_PROGRESS', version=4 WHERE id=:id AND version=3
+    S->>DB: UPDATE service_jobs SET status='IN_PROGRESS', version=4 WHERE id={id} AND version=3
     DB-->>S: 0 rows matched (version is now 4, status is INVOICED)
-    S-->>T: 409 Conflict (VERSION_CONFLICT) — UI reloads fresh INVOICED job
+    S-->>T: 409 Conflict (VERSION_CONFLICT) - UI reloads fresh INVOICED job
 ```
 
 **Why this dual strategy works:**

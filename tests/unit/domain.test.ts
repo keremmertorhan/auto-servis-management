@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { calculateTotals, lineTotal } from '@/server/domain/money';
 import { canTransition, JOB_TRANSITIONS } from '@/server/domain/jobStatus';
 import { can, ROLE_PERMISSIONS } from '@/server/auth/permissions';
+import { workshopDayStart, workshopMonthStart, workshopRecentMonthRanges, workshopYear } from '@/server/domain/time';
 
 describe('money calculations', () => {
   it('uses exact decimal arithmetic (no floating point drift)', () => {
@@ -55,5 +56,24 @@ describe('RBAC matrix', () => {
   it('gives administrators every permission', () => {
     const all = new Set(Object.values(ROLE_PERMISSIONS).flat());
     for (const p of all) expect(can('ADMIN', p)).toBe(true);
+  });
+});
+
+describe('workshop timezone calculations', () => {
+  it('computes year, day start, and month start in Europe/Istanbul across UTC midnight', () => {
+    // 2026-12-31 21:30 UTC is already 2027-01-01 00:30 in Europe/Istanbul (UTC+3).
+    const instant = new Date('2026-12-31T21:30:00.000Z');
+    expect(workshopYear(instant, 'Europe/Istanbul')).toBe(2027);
+    expect(workshopDayStart(instant, 'Europe/Istanbul').toISOString()).toBe('2026-12-31T21:00:00.000Z');
+    expect(workshopMonthStart(instant, 'Europe/Istanbul').toISOString()).toBe('2026-12-31T21:00:00.000Z');
+  });
+
+  it('builds 6 contiguous recent month ranges in the workshop timezone', () => {
+    const instant = new Date('2026-12-10T12:00:00.000Z');
+    const ranges = workshopRecentMonthRanges(6, instant, 'Europe/Istanbul');
+    expect(ranges.map(r => r.key)).toEqual(['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12']);
+    for (let i = 1; i < ranges.length; i++) {
+      expect(ranges[i].start.getTime()).toBe(ranges[i - 1].end.getTime());
+    }
   });
 });

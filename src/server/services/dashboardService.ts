@@ -2,12 +2,13 @@ import { prisma } from '../db';
 import { authorize, can, type Actor } from '../auth/permissions';
 import { ACTIVE_STATUSES } from '../domain/jobStatus';
 import { sumLines } from '../domain/money';
+import { workshopDayStart, workshopMonthStart } from '../domain/time';
 
 export async function getDashboard(actor: Actor) {
   authorize(actor, 'job:read');
   const now = new Date();
-  const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const startOfDay = workshopDayStart(now);
+  const startOfMonth = workshopMonthStart(now);
   const location = { locationId: actor.locationId };
 
   const [statusCounts, completedToday, customers, vehicles, recentJobs] = await Promise.all([

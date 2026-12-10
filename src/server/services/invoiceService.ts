@@ -3,6 +3,7 @@ import { prisma } from '../db';
 import { authorize, type Actor } from '../auth/permissions';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
 import { calculateTotals, DEFAULT_TAX_RATE, lineTotal } from '../domain/money';
+import { workshopYear } from '../domain/time';
 import { invoiceListQuerySchema, issueInvoiceSchema, parse, voidInvoiceSchema } from '../validation';
 import { audit } from './auditService';
 
@@ -56,7 +57,7 @@ export async function issueInvoice(actor: Actor, jobId: string, input: unknown) 
     if (job.lineItems.length === 0) throw new ValidationError('Cannot invoice a job without line items');
 
     const totals = calculateTotals(job.lineItems, taxRate ?? DEFAULT_TAX_RATE);
-    const number = await nextInvoiceNumber(tx, new Date().getFullYear());
+    const number = await nextInvoiceNumber(tx, workshopYear());
 
     const invoice = await tx.invoice.create({
       data: {

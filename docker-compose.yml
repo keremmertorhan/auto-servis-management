@@ -25,6 +25,7 @@ services:
     environment:
       DATABASE_URL: postgresql://autoservis:autoservis@db:5432/autoservis
       NODE_ENV: production
+      WORKSHOP_TIMEZONE: Europe/Istanbul
       # Allows session cookies over plain HTTP on localhost for local Docker evaluation.
       # Remove or set to "0" when deploying behind HTTPS in production.
       INSECURE_COOKIES: "1"

@@ -28,12 +28,13 @@ export default function ServicesPage() {
   if (search) params.set('search', search);
   if (status !== 'ALL') params.set('status', status);
 
-  // Near-real-time: the list is refetched every POLL_INTERVAL_MS, so a status
-  // change made by another user appears here within that interval.
+  // Near-real-time: the list is refetched every POLL_INTERVAL_MS, including in
+  // background tabs so passive workshop status displays stay synchronized.
   const { data, isLoading, error, dataUpdatedAt, isFetching } = useQuery({
     queryKey: ['jobs', search, status],
     queryFn: () => api<JobList>(`/api/jobs?${params}`),
     refetchInterval: POLL_INTERVAL_MS,
+    refetchIntervalInBackground: true,
   });
 
   const counts = data?.statusCounts ?? {};

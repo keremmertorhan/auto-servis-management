@@ -32,6 +32,7 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
     queryKey: ['job', id],
     queryFn: () => api<JobDetail>(`/api/jobs/${id}`),
     refetchInterval: POLL_INTERVAL_MS,
+    refetchIntervalInBackground: true,
   });
 
   const refresh = () => {

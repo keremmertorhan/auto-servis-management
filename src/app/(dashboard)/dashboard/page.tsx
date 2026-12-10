@@ -34,6 +34,7 @@ export default function DashboardPage() {
     queryKey: ['dashboard'],
     queryFn: () => api<Dashboard>('/api/dashboard'),
     refetchInterval: POLL_INTERVAL_MS,
+    refetchIntervalInBackground: true,
   });
 
   const cards = [

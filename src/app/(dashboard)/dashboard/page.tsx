@@ -2,15 +2,25 @@
 
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { Users, Car, Wrench, CheckCircle2, TrendingUp, FileText } from 'lucide-react';
+import { Users, Car, Wrench, CheckCircle2, TrendingUp, FileText, Download } from 'lucide-react';
 import { api, money, POLL_INTERVAL_MS, STATUS_BADGE, STATUS_LABEL } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
 import { ErrorBox } from '@/components/ui';
+
+type MonthlyRow = {
+  month: string;
+  label: string;
+  completedJobs: number;
+  invoicedJobs: number | null;
+  invoicedRevenue: string | null;
+  paidRevenue: string | null;
+};
 
 type Dashboard = {
   statusCounts: Record<string, number>;
   activeJobs: number; completedToday: number; customers: number; vehicles: number;
   finance: { monthlyRevenue: string; unpaidCount: number; unpaidTotal: string } | null;
+  monthlyHistory: MonthlyRow[];
   recentJobs: { id: string; jobNumber: number; description: string; status: string; updatedAt: string; estimatedTotal: string;
     vehicle: { plate: string; brand: string; model: string; customer: { fullName: string } }; technician: { fullName: string } | null }[];
 };
@@ -19,8 +29,12 @@ const BAR_STATUSES = ['PENDING', 'IN_PROGRESS', 'WAITING_PARTS', 'COMPLETED', 'I
 const BAR_COLORS: Record<string, string> = { PENDING: '#f59e0b', IN_PROGRESS: '#3b82f6', WAITING_PARTS: '#a855f7', COMPLETED: '#10b981', INVOICED: '#06b6d4' };
 
 export default function DashboardPage() {
-  const { me } = useMe();
-  const { data, error } = useQuery({ queryKey: ['dashboard'], queryFn: () => api<Dashboard>('/api/dashboard'), refetchInterval: POLL_INTERVAL_MS });
+  const { me, can } = useMe();
+  const { data, error } = useQuery({
+    queryKey: ['dashboard'],
+    queryFn: () => api<Dashboard>('/api/dashboard'),
+    refetchInterval: POLL_INTERVAL_MS,
+  });
 
   const cards = [
     { label: 'Active jobs', value: data?.activeJobs, icon: Wrench, cls: 'blue' },
@@ -29,6 +43,7 @@ export default function DashboardPage() {
     { label: 'Vehicles', value: data?.vehicles, icon: Car, cls: 'orange' },
   ];
   const maxBar = Math.max(1, ...BAR_STATUSES.map(s => data?.statusCounts[s] ?? 0));
+  const maxMonthlyJobs = Math.max(1, ...(data?.monthlyHistory.map(m => m.completedJobs) ?? [1]));
 
   return (
     <div className="page-content">
@@ -59,7 +74,7 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 20 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 20, marginBottom: 20 }}>
         <div className="glass-card" style={{ padding: 20 }}>
           <h3 style={{ fontWeight: 700, marginBottom: 16 }}>Jobs by status</h3>
           {BAR_STATUSES.map(s => {
@@ -92,6 +107,52 @@ export default function DashboardPage() {
           </table>
         </div>
       </div>
+
+      {data?.monthlyHistory && (
+        <div className="glass-card" style={{ padding: 20 }}>
+          <div style={{ display: 'flex', alignItems: 'center', marginBottom: 16 }}>
+            <h3 style={{ fontWeight: 700, flex: 1 }}>6-Month Service &amp; Revenue Summary</h3>
+            {can('report:revenue') && (
+              <a
+                href="/api/reports/monthly?format=csv&months=6"
+                download="monthly-summary.csv"
+                className="btn-ghost"
+                style={{ fontSize: 12, padding: '6px 12px', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+              >
+                <Download size={14} /> Export CSV
+              </a>
+            )}
+          </div>
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Month</th>
+                <th>Completed Jobs</th>
+                <th style={{ width: '28%' }}>Volume</th>
+                {data.finance && <th>Invoiced</th>}
+                {data.finance && <th>Invoiced Revenue</th>}
+                {data.finance && <th>Paid Revenue</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {data.monthlyHistory.map(row => (
+                <tr key={row.month}>
+                  <td style={{ fontWeight: 600 }}>{row.label}</td>
+                  <td>{row.completedJobs}</td>
+                  <td>
+                    <div style={{ height: 8, background: 'rgba(255,255,255,0.06)', borderRadius: 4 }}>
+                      <div style={{ width: `${(row.completedJobs / maxMonthlyJobs) * 100}%`, height: '100%', background: '#3b82f6', borderRadius: 4 }} />
+                    </div>
+                  </td>
+                  {data.finance && <td>{row.invoicedJobs ?? 0}</td>}
+                  {data.finance && <td style={{ fontWeight: 700 }}>{money(row.invoicedRevenue)}</td>}
+                  {data.finance && <td style={{ color: '#10b981' }}>{money(row.paidRevenue)}</td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

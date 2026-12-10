@@ -7,7 +7,7 @@ import { addLineItem, createJob } from '@/server/services/jobService';
 import { issueInvoice, listInvoices, markInvoicePaid } from '@/server/services/invoiceService';
 import { getVehicleHistory } from '@/server/services/vehicleService';
 import { listAuditLogs } from '@/server/services/auditService';
-import { getDashboard } from '@/server/services/dashboardService';
+import { exportMonthlySummaryCsv, getDashboard } from '@/server/services/dashboardService';
 import { hashPassword } from '@/server/auth/password';
 
 let f: Fixture;
@@ -88,10 +88,17 @@ describe('Authorisation (RBAC) on the service layer', () => {
   it('TC-RBAC-06: invoice data is hidden from technicians in vehicle history and dashboard', async () => {
     const h = await getVehicleHistory(f.tech, f.vehicle.id);
     expect(h.jobs.every(j => j.invoice === null)).toBe(true);
-    expect((await getDashboard(f.tech)).finance).toBeNull();
+    const dash = await getDashboard(f.tech);
+    expect(dash.finance).toBeNull();
+    expect(dash.monthlyHistory.every(m => m.invoicedRevenue === null)).toBe(true);
   });
 
   it('TC-RBAC-07: receptionist cannot create jobs with invalid input (validation)', async () => {
     await expect(createJob(f.reception, { vehicleId: 'not-a-uuid', description: '' })).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('TC-RBAC-08: technicians and receptionists cannot export monthly revenue CSV', async () => {
+    await expect(exportMonthlySummaryCsv(f.tech, 6)).rejects.toMatchObject({ status: 403 });
+    await expect(exportMonthlySummaryCsv(f.reception, 6)).rejects.toMatchObject({ status: 403 });
   });
 });

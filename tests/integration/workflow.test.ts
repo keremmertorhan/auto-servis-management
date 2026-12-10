@@ -4,6 +4,7 @@ import { resetDb, type Fixture } from '../helpers';
 import { addLineItem, changeStatus, createJob, getJob } from '@/server/services/jobService';
 import { issueInvoice, markInvoicePaid, voidInvoice } from '@/server/services/invoiceService';
 import { getVehicleHistory } from '@/server/services/vehicleService';
+import { exportMonthlySummaryCsv, getMonthlySummary } from '@/server/services/dashboardService';
 import { ConflictError, ForbiddenError, NotFoundError } from '@/server/errors';
 
 let f: Fixture;
@@ -116,5 +117,30 @@ describe('Location isolation', () => {
   it('TC-LOC-01: users cannot see jobs of another branch', async () => {
     const job = await createJob(f.reception, { vehicleId: f.vehicle.id, description: 'x' });
     await expect(getJob(f.foreignAdmin, job.id)).rejects.toThrow(NotFoundError);
+  });
+});
+
+describe('Monthly reporting and CSV export', () => {
+  it('TC-RPT-01: admin retrieves 6-month summary totals and exports CSV with audit log', async () => {
+    const job = await completedJob(2);
+    const inv = await issueInvoice(f.admin, job.id, { version: job.version });
+    await markInvoicePaid(f.admin, inv.id);
+
+    const summary = await getMonthlySummary(f.admin, 6);
+    expect(summary).toHaveLength(6);
+    const current = summary[summary.length - 1];
+    expect(current.completedJobs).toBe(1);
+    expect(current.invoicedJobs).toBe(1);
+    expect(current.invoicedRevenue).toBe('2220.00');
+    expect(current.paidRevenue).toBe('2220.00');
+
+    const csv = await exportMonthlySummaryCsv(f.admin, 6);
+    const lines = csv.trim().split('\n');
+    expect(lines[0]).toBe('month,completed_jobs,invoiced_jobs,invoiced_revenue_try,paid_revenue_try');
+    expect(lines).toHaveLength(7);
+    expect(lines[lines.length - 1]).toContain(',1,1,2220.00,2220.00');
+
+    const logs = await prisma.auditLog.findMany({ where: { action: 'report.export' } });
+    expect(logs).toHaveLength(1);
   });
 });

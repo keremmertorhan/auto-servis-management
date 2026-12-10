@@ -86,3 +86,18 @@ export async function readJson(request: NextRequest): Promise<unknown> {
 export function searchParams(request: NextRequest): Record<string, string> {
   return Object.fromEntries(request.nextUrl.searchParams.entries());
 }
+
+/**
+ * Resolves the client IP address for per-IP login throttling. Behind a reverse
+ * proxy, the first address in X-Forwarded-For is used; direct local requests
+ * fall back to X-Real-IP or 'local'.
+ */
+export function clientIp(request: NextRequest): string {
+  const forwarded = request.headers.get('x-forwarded-for');
+  if (forwarded) {
+    const first = forwarded.split(',')[0]?.trim();
+    if (first) return first;
+  }
+  const realIp = request.headers.get('x-real-ip')?.trim();
+  return realIp || 'local';
+}

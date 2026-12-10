@@ -35,9 +35,14 @@ describe('Authentication', () => {
     expect(a.message).toBe(b.message);
   });
 
-  it('TC-AUTH-03: account is throttled after 5 failed attempts', async () => {
-    for (let i = 0; i < 5; i++) await login({ username: 'admin', password: 'wrong' }).catch(() => undefined);
-    await expect(login({ username: 'admin', password: 'Secret123!' })).rejects.toMatchObject({ status: 429 });
+  it('TC-AUTH-03: login is throttled per (username, IP) after 5 failed attempts without locking out other IPs', async () => {
+    for (let i = 0; i < 5; i++) {
+      await login({ username: 'admin', password: 'wrong' }, '10.0.0.99').catch(() => undefined);
+    }
+    await expect(login({ username: 'admin', password: 'Secret123!' }, '10.0.0.99')).rejects.toMatchObject({ status: 429 });
+    // Legitimate administrator on a different IP must not be locked out (DoS protection).
+    const { user } = await login({ username: 'admin', password: 'Secret123!' }, '10.0.0.10');
+    expect(user.username).toBe('admin');
   });
 
   it('TC-AUTH-04: deactivating a user and revoking sessions takes effect immediately', async () => {

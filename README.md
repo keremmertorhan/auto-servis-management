@@ -1,8 +1,8 @@
 # AutoServis Pro — Web-Based Workshop Management System
 
-> **Bachelor's Thesis Project (BEng Software Development)**  
+> **Bachelor's Thesis Project (BEng Information Technology — Software Development)**  
 > **Author:** Kerem Mert Orhan (Student No: 97337)  
-> **Institution:** WSB Merito University  
+> **Institution:** WSB Merito University in Wrocław  
 > **Supervisor:** dr Przemysław Żarnecki  
 > **Topic:** *Design and Implementation of a Web-Based Management System for a Small Business*
 
@@ -10,34 +10,27 @@
 
 ## Overview
 
-AutoServis Pro is a layered, full-stack web application engineered for small automotive service workshops. Moving beyond basic CRUD screens, the system enforces relational integrity in PostgreSQL, server-side Role-Based Access Control (RBAC), optimistic + pessimistic concurrency control, immutable financial invoicing with gap-free numbering, and near-real-time status synchronization across workshop terminals.
+AutoServis Pro is a layered web application for managing day-to-day operations in a small automotive service workshop (configured for Turkey: `TRY` / `₺`, `tr-TR` formatting, 20% VAT, Turkish vehicle plates, `Europe/Istanbul` time zone; invoices are internal workshop documents rather than legally binding e-invoices).
+
+Key engineering characteristics:
+- **PostgreSQL 16 + Prisma ORM:** 13-table 3NF schema with controlled invoice snapshot denormalization, SQL `CHECK` constraints, a partial unique index (`invoices_one_active_per_job`), and `pg_trgm` GIN indexes for substring search.
+- **Server-Side Authentication & RBAC:** `bcryptjs` (cost 12) password hashes, timing-safe unknown-user login, `(username, IP)` brute-force throttling, `SHA-256`-hashed server-side sessions (`httpOnly`, `SameSite=Lax`), CSRF `Origin` checks, and role enforcement (`ADMIN`, `RECEPTIONIST`, `TECHNICIAN`) inside the service layer.
+- **Concurrency Control:** Optimistic locking (`version` → `409 VERSION_CONFLICT`) on all job mutations including invoice issuing, combined with `SELECT ... FOR UPDATE` row locks on the job and sequential yearly invoice counter.
+- **Near-Real-Time Updates:** TanStack Query polls job queues and dashboards every 5 seconds (`refetchIntervalInBackground: true`) so passive displays stay synchronized.
+- **Monthly Reporting & Audit Trail:** 6-month service/revenue summary on the dashboard, admin-only CSV export (`/api/reports/monthly?format=csv`), and transactional `audit_logs` writes.
 
 ---
 
-## Key Engineering Features
+## Documentation
 
-- **PostgreSQL 16 + Prisma ORM (3NF + Controlled Snapshot Denormalization):** Normalized schema across 13 tables (`Location`, `User`, `Session`, `Customer`, `Vehicle`, `Part`, `ServiceJob`, `JobLineItem`, `JobStatusHistory`, `Invoice`, `InvoiceLine`, `InvoiceCounter`, `AuditLog`) with database-level `CHECK` constraints, a partial unique index preventing duplicate active invoices per job, and `pg_trgm` GIN indexes for fast multi-year search.
-- **Server-Side Authentication & RBAC:** `bcryptjs` (cost 12) password hashing, timing-safe unknown-user login, brute-force throttling (5 attempts / 15 min), opaque 256-bit sessions (`SHA-256` hashed in DB, `httpOnly` + `SameSite=Lax` cookies), CSRF origin validation, and strict server-side permission checks across `ADMIN`, `RECEPTIONIST`, and `TECHNICIAN` roles.
-- **Concurrency Control:** Optimistic locking (`version` column returning `409 Conflict` on stale updates) paired with PostgreSQL pessimistic row locks (`SELECT ... FOR UPDATE`) during invoice generation and gap-free invoice counter increments.
-- **Near-Real-Time Updates:** TanStack Query polls job queues and dashboards every 5 seconds (`POLL_INTERVAL_MS = 5000`), keeping workshop screens synchronized without WebSocket state complexity.
-- **Immutable Financial Trail:** Issued invoices snapshot line descriptions/prices at billing time, restrict edits (`INVOICED` terminal job state), support audited voiding (`VOID`), and record all state changes in `audit_logs`.
-
----
-
-## Documentation (`docs/`)
-
-| Document | Contents |
+| Folder / File | Contents |
 |---|---|
-| [Chapter 1 Draft](docs/chapter1_draft.md) | Thesis introduction, problem statement, objectives, and scope |
-| [01 — Technology Stack](docs/01-technology-stack.md) | Stack justification, PostgreSQL vs NoSQL rationale, near-real-time trade-offs |
-| [02 — Requirements](docs/02-requirements.md) | Functional (`FR-01..FR-16`) & Non-Functional (`NFR-01..NFR-10`) specs, RBAC matrix |
-| [03 — System Architecture](docs/03-system-architecture.md) | Layered architecture, data flow, security, concurrency & 5-location scalability analysis |
-| [04 — Database Design](docs/04-database-design.md) | 13-table ERD, 3NF normalization, snapshot denormalization, SQL constraints & indexes |
-| [05 — Test & Evaluation Plan](docs/05-test-and-evaluation-plan.md) | 39 automated UAT/concurrency/security tests and 10,000-row benchmark results |
+| `docs/` | Engineering design notes (technology stack, FR/NFR, architecture, ERD, test & benchmark plan) |
+| `thesis/` | Full thesis chapters and bibliography (added incrementally alongside code updates) |
 
 ---
 
-## Quick Start (Docker Compose — Recommended)
+## Quick Start (Docker Compose — Demo Profile)
 
 Requires [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 
@@ -45,43 +38,56 @@ Requires [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 docker compose up --build
 ```
 
-The container automatically runs database migrations (`prisma migrate deploy`), seeds initial workshop accounts and sample data, and starts the server at **http://localhost:3000**.
+The application starts at **http://localhost:3000**, applies Prisma migrations, and seeds initial demo accounts if the database is empty.
+
+> **Demo Configuration vs. Production Hardening:**  
+> The provided `docker-compose.yml` is intentionally configured for **local evaluation and demonstration**: it seeds known demo passwords on first start, sets `INSECURE_COOKIES=1` so cookies work over plain HTTP on `localhost`, and publishes PostgreSQL on host port `5432`. Before deploying on a public network, place the app behind HTTPS, remove `INSECURE_COOKIES`, disable demo seeding, keep PostgreSQL on an internal Docker network (remove `ports`), and use strong randomly generated database credentials.
 
 ### Demo Accounts
 
 | Role | Username | Password | Capabilities |
 |---|---|---|---|
-| **Administrator** | `admin` | `Admin123!` | Full access, custom pricing, invoice issuing/voiding, revenue & audit logs |
+| **Administrator** | `admin` | `Admin123!` | Full access, custom pricing, invoice issuing/voiding, revenue, CSV export, audit log |
 | **Receptionist** | `reception` | `Reception123!` | Customer/vehicle intake, create & assign jobs, read invoices |
 | **Technician** | `tech1` / `tech2` | `Tech123!` | Update status & catalogue items on assigned jobs only; financial data hidden |
 
 ---
 
-## Local Development, Tests & Benchmark
+## Local Development, Tests, Smoke Check & Benchmarks
 
-### Prerequisites
-- Node.js 20+ (tested on Node 24)
-- PostgreSQL 16 (can be started via `docker compose up -d db`)
-
-### Commands
+### 1. Environment Setup
 
 ```bash
-# 1. Install dependencies & configure environment
 cp .env.example .env
-npm install
+cp .env.test.example .env.test
+npm ci
+```
 
-# 2. Apply migrations and seed dev database
+`.env.example` configures the development database (`autoservis`) and `WORKSHOP_TIMEZONE="Europe/Istanbul"`. `.env.test.example` points Vitest and benchmark scripts to the isolated `autoservis_test` database so tests never overwrite development data.
+
+### 2. Database Migrations & Seed
+
+```bash
+# Start PostgreSQL (automatically creates both autoservis and autoservis_test)
+docker compose up -d db
+
+# Migrate and seed development database
 npx prisma migrate deploy
 npm run db:seed
 
-# 3. Start development server
-npm run dev
+# Migrate isolated test database
+DATABASE_URL="postgresql://autoservis:autoservis@localhost:5432/autoservis_test" npx prisma migrate deploy
+```
 
-# 4. Run typecheck, linter, and automated test suite (39 tests against autoservis_test)
-npm run typecheck
-npm run lint
-npm test
+*(On Windows PowerShell: `$env:DATABASE_URL="postgresql://autoservis:autoservis@localhost:5432/autoservis_test"; npx prisma migrate deploy`)*
 
-# 5. Run 10,000-job quantitative performance benchmark (against autoservis_test)
-npm run bench
+### 3. Verification Commands
+
+```bash
+npm run dev        # Start local Next.js dev server
+npm run typecheck  # TypeScript check
+npm run lint       # ESLint check
+npm test           # Run full Vitest suite (unit, workflow, concurrency, security, HTTP routes)
+npm run smoke      # Run live HTTP smoke & NFR-03 propagation check against http://localhost:3000
+npm run bench      # Run service-layer 10,000-job benchmark against autoservis_test
 ```

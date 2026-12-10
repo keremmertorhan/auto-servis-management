@@ -61,7 +61,7 @@ describe('Authentication', () => {
 describe('Authorisation (RBAC) on the service layer', () => {
   it('TC-RBAC-01: technician cannot issue invoices', async () => {
     const job = await createJob(f.reception, { vehicleId: f.vehicle.id, description: 'x' });
-    await expect(issueInvoice(f.tech, job.id)).rejects.toMatchObject({ status: 403 });
+    await expect(issueInvoice(f.tech, job.id, { version: job.version })).rejects.toMatchObject({ status: 403 });
   });
 
   it('TC-RBAC-02: technician cannot list invoices or mark them paid', async () => {

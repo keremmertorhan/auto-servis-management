@@ -29,9 +29,9 @@ async function nextInvoiceNumber(tx: Prisma.TransactionClient, year: number): Pr
  * they receive 409 Conflict. Either the invoice reflects exactly the final
  * state of the job, or the invoice is rejected - never a mix of both.
  */
-export async function issueInvoice(actor: Actor, jobId: string, input: unknown = {}) {
+export async function issueInvoice(actor: Actor, jobId: string, input: unknown) {
   authorize(actor, 'invoice:issue');
-  const { taxRate } = parse(issueInvoiceSchema, input);
+  const { version, taxRate } = parse(issueInvoiceSchema, input);
 
   return prisma.$transaction(async tx => {
     const locked = await tx.$queryRaw<{ id: string; status: JobStatus; version: number; location_id: string }[]>`
@@ -41,6 +41,12 @@ export async function issueInvoice(actor: Actor, jobId: string, input: unknown =
     if (row.status === 'INVOICED') throw new ConflictError('This job has already been invoiced', 'ALREADY_INVOICED');
     if (row.status !== 'COMPLETED') {
       throw new ConflictError(`Only completed jobs can be invoiced (current status: ${row.status})`, 'INVALID_STATE');
+    }
+    if (row.version !== version) {
+      throw new ConflictError(
+        'This job was modified after you loaded it. Reload to review the latest items before invoicing.',
+        'VERSION_CONFLICT',
+      );
     }
 
     const job = await tx.serviceJob.findUniqueOrThrow({

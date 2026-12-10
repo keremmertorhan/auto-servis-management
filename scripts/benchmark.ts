@@ -237,7 +237,7 @@ async function main() {
   results.push(await measure('3. Vehicle full history (25 jobs / 10k total)', 250, 30, () =>
     getVehicleHistory(actor, targetVehicleId)));
   results.push(await measure('4. Issue invoice (25 line items, ACID + FOR UPDATE)', 1000, invoiceCandidateJobIds.length, i =>
-    issueInvoice(actor, invoiceCandidateJobIds[i])));
+    issueInvoice(actor, invoiceCandidateJobIds[i], { version: 1 })));
   results.push(await measure('5. Customer search (pg_trgm GIN index)', 250, 30, () =>
     listCustomers(actor, { search: 'Customer 42', page: 1, pageSize: 25 })));
 

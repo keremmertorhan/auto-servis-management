@@ -77,6 +77,7 @@ export const addLineItemSchema = z.object({
 export const removeLineItemSchema = z.object(versioned);
 
 export const issueInvoiceSchema = z.object({
+  ...versioned,
   taxRate: z.coerce.number().min(0).max(1).optional(),
 });
 

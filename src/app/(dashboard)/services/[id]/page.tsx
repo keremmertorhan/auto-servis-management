@@ -65,8 +65,8 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
     onError,
   });
   const invoiceM = useMutation({
-    mutationFn: () => api<{ id: string }>(`/api/jobs/${id}/invoice`, { method: 'POST', json: {} }),
-    onSuccess: () => { refresh(); qc.invalidateQueries({ queryKey: ['invoices'] }); },
+    mutationFn: () => api<{ id: string }>(`/api/jobs/${id}/invoice`, { method: 'POST', json: { version: job!.version } }),
+    onSuccess: () => { setConflict(null); refresh(); qc.invalidateQueries({ queryKey: ['invoices'] }); },
     onError,
   });
 

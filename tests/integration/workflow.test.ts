@@ -60,7 +60,7 @@ describe('Service job workflow (UAT)', () => {
 describe('Invoicing (UAT)', () => {
   it('TC-INV-01: issues an invoice with correct totals and locks the job', async () => {
     const job = await completedJob(2);
-    const inv = await issueInvoice(f.admin, job.id);
+    const inv = await issueInvoice(f.admin, job.id, { version: job.version });
     expect(inv.number).toMatch(/^INV-\d{4}-000001$/);
     expect(inv.subtotal.toFixed(2)).toBe('1850.00');
     expect(inv.total.toFixed(2)).toBe('2220.00');
@@ -69,41 +69,43 @@ describe('Invoicing (UAT)', () => {
 
   it('TC-INV-02: only completed jobs can be invoiced', async () => {
     const job = await createJob(f.reception, { vehicleId: f.vehicle.id, description: 'x' });
-    await expect(issueInvoice(f.admin, job.id)).rejects.toThrow(ConflictError);
+    await expect(issueInvoice(f.admin, job.id, { version: job.version })).rejects.toThrow(ConflictError);
   });
 
   it('TC-INV-03: a job cannot be invoiced twice', async () => {
     const job = await completedJob();
-    await issueInvoice(f.admin, job.id);
-    await expect(issueInvoice(f.admin, job.id)).rejects.toThrow(/already been invoiced/);
+    await issueInvoice(f.admin, job.id, { version: job.version });
+    const latest = await getJob(f.admin, job.id);
+    await expect(issueInvoice(f.admin, job.id, { version: latest.version })).rejects.toThrow(/already been invoiced/);
   });
 
   it('TC-INV-04: invoiced job items can no longer be changed', async () => {
     const job = await completedJob();
-    await issueInvoice(f.admin, job.id);
+    await issueInvoice(f.admin, job.id, { version: job.version });
     const { version } = await getJob(f.admin, job.id);
     await expect(addLineItem(f.admin, job.id, { partId: f.oil.id, quantity: '1', version })).rejects.toThrow(ConflictError);
   });
 
   it('TC-INV-05: voiding reopens the job and a new number is used next time', async () => {
     const job = await completedJob();
-    const first = await issueInvoice(f.admin, job.id);
+    const first = await issueInvoice(f.admin, job.id, { version: job.version });
     await voidInvoice(f.admin, first.id, { reason: 'wrong price' });
-    expect((await getJob(f.admin, job.id)).status).toBe('COMPLETED');
-    const second = await issueInvoice(f.admin, job.id);
+    const reopened = await getJob(f.admin, job.id);
+    expect(reopened.status).toBe('COMPLETED');
+    const second = await issueInvoice(f.admin, job.id, { version: reopened.version });
     expect(second.number).toMatch(/000002$/);
   });
 
   it('TC-INV-06: a paid invoice cannot be voided', async () => {
     const job = await completedJob();
-    const inv = await issueInvoice(f.admin, job.id);
+    const inv = await issueInvoice(f.admin, job.id, { version: job.version });
     await markInvoicePaid(f.admin, inv.id);
     await expect(voidInvoice(f.admin, inv.id, { reason: 'x' })).rejects.toThrow(ConflictError);
   });
 
   it('TC-INV-07: every invoice action is written to the audit log', async () => {
     const job = await completedJob();
-    const inv = await issueInvoice(f.admin, job.id);
+    const inv = await issueInvoice(f.admin, job.id, { version: job.version });
     await markInvoicePaid(f.admin, inv.id);
     const logs = await prisma.auditLog.findMany({ where: { entityId: inv.id }, orderBy: { createdAt: 'asc' } });
     expect(logs.map(l => l.action)).toEqual(['invoice.issue', 'invoice.pay']);

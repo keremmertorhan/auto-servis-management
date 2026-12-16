@@ -129,19 +129,18 @@ Table 5.4: End-to-End Concurrent HTTP Benchmark Results (25,000 Jobs, 16 Polling
 
 *Source: Own elaboration (measured via `npm run bench:http` on PostgreSQL 16 and Next.js 16.2.9).*
 
-Figure 5.1 visualizes the foreground p50 and p95 latencies from Table 5.4 alongside each workload's quantitative acceptance target, illustrating the operational headroom retained even at 25,000 service jobs and 67,000 line items.
+Figure 5.1 visualizes the foreground p95 latencies from Table 5.4 alongside each workload's quantitative acceptance target, illustrating the operational headroom retained even at 25,000 service jobs and 67,000 line items.
 
 ```mermaid
 xychart-beta
-    title "Foreground HTTP Latency vs. Acceptance Target (ms, 25,000 Jobs)"
+    title "Foreground HTTP p95 Latency vs. Acceptance Target (ms, 25,000 Jobs)"
     x-axis ["Jobs Filter", "Plate Search", "Veh History", "Invoice 25L", "Cust Search", "Dashboard"]
     y-axis "Latency (ms)" 0 --> 1050
-    bar [50.89, 84.38, 34.64, 120.87, 19.47, 69.26]
     bar [74.22, 95.73, 49.39, 170.89, 41.23, 98.08]
     line [500, 500, 250, 1000, 250, 500]
 ```
 
-Figure 5.1: Foreground HTTP p50 (Left Bar) and p95 (Right Bar) Latency Compared to NFR Acceptance Targets (Line)
+Figure 5.1: Foreground HTTP p95 Latency (Bars) Compared to NFR Acceptance Targets (Line)
 
 *Source: Own elaboration based on benchmark data in Table 5.4.*
 

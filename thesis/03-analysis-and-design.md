@@ -126,21 +126,15 @@ Two critical invariants are visible in Figure 3.1. First, manual status transiti
 Consistent with the architectural trade-off analysis in Section 2.1 [10], [14], AutoServis Pro is structured as a four-layer modular monolith running inside a single Next.js application container backed by PostgreSQL 16 [16], [19]. Figure 3.2 illustrates the vertical layers and strict downward dependency direction from browser clients to database storage.
 
 ```mermaid
-flowchart TD
-    Browser["Presentation Layer (React Views and TanStack Query 5s Polling)"]
-    Proxy["Request Proxy Guard (Optimistic Session Cookie Redirect)"]
-    API["API Transport Layer (HTTP Handlers, CSRF Check, Error Mapping)"]
-    Validation["Input Boundary (Typed Schema Validation)"]
-    Service["Service and Domain Layer (RBAC, FSM, Decimal Math, Locking, Audit)"]
-    ORM["Data Access Layer (Parameterized ORM Client)"]
-    DB[("PostgreSQL 16 (3NF Schema, Partial Indexes, pg_trgm)")]
+flowchart LR
+    L1["1. Presentation\nReact Views\nTanStack Query 5s"]
+    L2["2. API Transport\nProxy Guard, CSRF\nZod Validation"]
+    L3["3. Service & Domain\nRBAC, FSM, Decimal\nDual Locking, Audit"]
+    L4[("4. Persistence\nPrisma ORM\nPostgreSQL 16")]
 
-    Browser -->|"HTTP JSON and HttpOnly Cookie"| Proxy
-    Proxy --> API
-    API --> Validation
-    Validation --> Service
-    Service --> ORM
-    ORM --> DB
+    L1 -->|"HTTP + Cookie"| L2
+    L2 -->|"Actor + Input"| L3
+    L3 -->|"ACID + Locks"| L4
 ```
 
 Figure 3.2: Four-Layer Modular Monolith Architecture
@@ -223,9 +217,9 @@ sequenceDiagram
 
     Note over S,DB: Path A - Administrator acquires row lock first
     S->>DB: BEGIN and SELECT service_jobs WHERE id=:id FOR UPDATE
-    Note over DB: Job row locked; Technician UPDATE waits until commit
+    Note over DB: Job row locked, Technician UPDATE waits until commit
     S->>DB: Verify status=COMPLETED and version=3
-    S->>DB: Lock invoice_counters FOR UPDATE -> reserve INV-YYYY-NNNNNN
+    S->>DB: Lock invoice_counters FOR UPDATE and reserve INV-YYYY-NNNNNN
     S->>DB: INSERT invoice and immutable invoice_lines snapshot
     S->>DB: UPDATE service_jobs SET status=INVOICED, version=4
     S->>DB: INSERT job_status_history and audit_logs then COMMIT
@@ -233,7 +227,7 @@ sequenceDiagram
     Note over S,DB: Technician transaction resumes after lock release
     S->>DB: UPDATE service_jobs SET status=IN_PROGRESS, version=4 WHERE id=:id AND version=3
     DB-->>S: 0 rows matched (current version is 4, status is INVOICED)
-    S-->>T: 409 Conflict (VERSION_CONFLICT) -> client reloads INVOICED job
+    S-->>T: 409 Conflict (VERSION_CONFLICT), client reloads INVOICED job
 ```
 
 Figure 3.4: Dual-Locking Concurrency Control Sequence for Job Mutation and Invoice Issuance

@@ -90,4 +90,5 @@ npm run lint       # ESLint check
 npm test           # Run full Vitest suite (unit, workflow, concurrency, security, HTTP routes)
 npm run smoke      # Run live HTTP smoke & NFR-03 propagation check against http://localhost:3000
 npm run bench      # Run service-layer 10,000-job benchmark against autoservis_test
+npm run bench:http # Run HTTP-level 25,000-job concurrent benchmark (16 polling clients, requires npm run build)
 ```

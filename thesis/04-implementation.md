@@ -12,18 +12,18 @@ Table 4.1: Implemented Technology Stack and Locked Versions
 
 | Architectural Layer | Selected Technology | Locked Version | Role in System |
 | :--- | :--- | :--- | :--- |
-| Presentation framework | Next.js App Router and React | Next.js 16.2.9 / React 19.2.4 | Application routing, client views, and integrated route handlers [29] |
+| Presentation framework | Next.js App Router and React | Next.js 16.2.9 / React 19.2.4 | Application routing, client views, and integrated route handlers [16] |
 | Language and static checking | TypeScript and ESLint | TypeScript 5 / ESLint 9 | End-to-end compile-time type safety and static code verification |
 | Styling and print layout | Tailwind CSS | v4 | Responsive dashboard layout and dedicated invoice print stylesheet |
-| Client server-state cache | TanStack Query | 5.108.4 | Query caching, local cache invalidation, and 5-second background polling [31] |
+| Client server-state cache | TanStack Query | 5.108.4 | Query caching, local cache invalidation, and 5-second background polling [29] |
 | Server runtime and validation | Node.js and Zod | Node.js 24 / Zod 3.25.76 | HTTP execution runtime and strict runtime input validation |
-| Relational database | PostgreSQL | 16 (Alpine) | ACID transactions, row-level locking, partial unique and trigram indexes [28] |
-| ORM and migrations | Prisma ORM | 6.19.3 | Typed SQL query builder, decimal support, and versioned migrations [30] |
-| Password cryptography | bcryptjs | 3.0.3 | Adaptive salted password hashing with work factor 12 [20] |
-| Container orchestration | Docker and Docker Compose | Multi-stage Debian Slim + Postgres 16 | Reproducible local deployment with health-checked database startup [32] |
+| Relational database | PostgreSQL | 16 (Alpine) | ACID transactions, row-level locking, partial unique and trigram indexes [19] |
+| ORM and migrations | Prisma ORM | 6.19.3 | Typed SQL query builder, decimal support, and versioned migrations [32] |
+| Password cryptography | bcryptjs | 3.0.3 | Adaptive salted password hashing with work factor 12 [24] |
+| Container orchestration | Docker and Docker Compose | Multi-stage Debian Slim + Postgres 16 | Reproducible local deployment with health-checked database startup [17] |
 | Automated testing | Vitest and tsx | Vitest 3.2.7 / tsx 4.23.15 | Unit, integration, concurrency, RBAC, HTTP tests, and benchmarks |
 
-*Source: Own elaboration based on [28], [29], [30], [31], [32].*
+*Source: Own elaboration based on [16], [17], [19], [29], [32].*
 
 Each dependency in Table 4.1 was selected to minimize operational moving parts for a small workshop while retaining mature transactional and security primitives. No heavy external state-management framework, message broker, or separate reverse-proxy build step is required for single-workshop operation.
 
@@ -31,16 +31,16 @@ Each dependency in Table 4.1 was selected to minimize operational moving parts f
 
 Every major technology choice represents a deliberate engineering trade-off aligned with the requirements in Chapter 3:
 
-1. Unified Next.js full-stack deployment versus separate SPA and API repositories: Consolidating frontend pages, the optimistic session proxy guard, and HTTP API handlers into one Next.js deployment eliminates cross-origin resource sharing (CORS) complexity and halves container deployment overhead [29]. The accepted trade-off is coupled frontend and backend release cycles. To preserve long-term modularity, all business rules, authorization guards, and database transactions live inside framework-agnostic TypeScript service modules rather than inside route handlers, allowing the service layer to be extracted into a standalone Node server if independent scaling ever becomes necessary [14].
-2. PostgreSQL 16 versus document-oriented NoSQL storage: As analyzed in Section 2.2.1, strict foreign-key deletion restrictions (`ON DELETE RESTRICT`), multi-table ACID transactions across six tables during invoice issuance, `SELECT ... FOR UPDATE` row locks, fixed-precision `DECIMAL` columns, and conditional partial unique indexes make PostgreSQL 16 far better suited to financial workshop workflows than schema-less document stores [8], [9], [28]. The trade-off accepted is mandatory versioned SQL migrations before schema changes [30].
-3. Stateful database-backed sessions versus stateless JWTs: Storing SHA-256 digests of 256-bit random tokens in PostgreSQL allows immediate access revocation whenever a staff member is deactivated and supports sliding 8-hour shift expiration [23]. The accepted trade-off is one indexed primary-key lookup per authenticated request, which executes in sub-millisecond time on PostgreSQL and avoids the revocation limitations of stateless tokens.
-4. Periodic 5-second background polling versus WebSockets or SSE: For 5 to 20 concurrent workshop screens, polling every 5,000 ms via TanStack Query remains completely stateless behind standard HTTP cookies and proxies, avoiding persistent socket lifecycle management and sticky-session constraints [26], [27], [31]. The accepted trade-off is a deterministic propagation window of up to 5 seconds instead of sub-second push latency, together with a clear upgrade path to SSE if the system scales to multiple branches (Section 3.7).
+1. Unified Next.js full-stack deployment versus separate SPA and API repositories: Consolidating frontend pages, the optimistic session proxy guard, and HTTP API handlers into one Next.js deployment eliminates cross-origin resource sharing (CORS) complexity and halves container deployment overhead [16]. The accepted trade-off is coupled frontend and backend release cycles. To preserve long-term modularity, all business rules, authorization guards, and database transactions live inside framework-agnostic TypeScript service modules rather than inside route handlers, allowing the service layer to be extracted into a standalone Node server if independent scaling ever becomes necessary [14].
+2. PostgreSQL 16 versus document-oriented NoSQL storage: As analyzed in Section 2.2.1, strict foreign-key deletion restrictions (`ON DELETE RESTRICT`), multi-table ACID transactions across six tables during invoice issuance, `SELECT ... FOR UPDATE` row locks, fixed-precision `DECIMAL` columns, and conditional partial unique indexes make PostgreSQL 16 far better suited to financial workshop workflows than schema-less document stores [8], [9], [19]. The trade-off accepted is mandatory versioned SQL migrations before schema changes [32].
+3. Stateful database-backed sessions versus stateless JWTs: Storing SHA-256 digests of 256-bit random tokens in PostgreSQL allows immediate access revocation whenever a staff member is deactivated and supports sliding 8-hour shift expiration [25]. The accepted trade-off is one indexed primary-key lookup per authenticated request, which executes in sub-millisecond time on PostgreSQL and avoids the revocation limitations of stateless tokens.
+4. Periodic 5-second background polling versus WebSockets or SSE: For 5 to 20 concurrent workshop screens, polling every 5,000 ms via TanStack Query remains completely stateless behind standard HTTP cookies and proxies, avoiding persistent socket lifecycle management and sticky-session constraints [29], [30], [31]. The accepted trade-off is a deterministic propagation window of up to 5 seconds instead of sub-second push latency, together with a clear upgrade path to SSE if the system scales to multiple branches (Section 3.7).
 
 ## 4.2 Core Backend and Transactional Implementation
 
 ### 4.2.1 HTTP Transport Wrapper, CSRF Guard, and Error Mapping
 
-To prevent security or error-handling omissions across individual API endpoints, every route handler is wrapped by a shared transport utility. Before invoking route logic on any state-mutating HTTP verb (`POST`, `PUT`, `PATCH`, `DELETE`), the wrapper verifies that any browser-supplied `Origin` header matches the expected `Host` or `X-Forwarded-Host` header [24]. It then executes the handler, attaches a `Server-Timing` header reporting server processing duration in milliseconds, sets `Cache-Control: no-store` so sensitive workshop responses are never cached by intermediaries, and normalizes domain or database errors into structured JSON responses. Listing 4.1 shows the core transport wrapper and origin verification logic.
+To prevent security or error-handling omissions across individual API endpoints, every route handler is wrapped by a shared transport utility. Before invoking route logic on any state-mutating HTTP verb (`POST`, `PUT`, `PATCH`, `DELETE`), the wrapper verifies that any browser-supplied `Origin` header matches the expected `Host` or `X-Forwarded-Host` header [27]. It then executes the handler, attaches a `Server-Timing` header reporting server processing duration in milliseconds, sets `Cache-Control: no-store` so sensitive workshop responses are never cached by intermediaries, and normalizes domain or database errors into structured JSON responses. Listing 4.1 shows the core transport wrapper and origin verification logic.
 
 ```typescript
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -77,7 +77,7 @@ Listing 4.1: Request Transport Wrapper and Cross-Origin Verification
 
 *Source: Own elaboration.*
 
-Centralizing error translation inside `toErrorResponse` guarantees OWASP A10:2025 compliance [21]: known domain errors return exact status codes (`401`, `403`, `404`, `409`, `422`, `429`), Prisma unique-constraint violations (`P2002`) map cleanly to HTTP `409 Conflict`, and unexpected runtime exceptions log internally while returning a generic HTTP `500` payload without leaking stack traces or SQL structure. A companion IP-resolution helper inspects `X-Forwarded-For` and `X-Real-IP` headers (defaulting to a local token for direct loopback connections) so login throttling keys failed attempts by both normalized username and client IP address.
+Centralizing error translation inside `toErrorResponse` guarantees OWASP A10:2025 compliance [22]: known domain errors return exact status codes (`401`, `403`, `404`, `409`, `422`, `429`), Prisma unique-constraint violations (`P2002`) map cleanly to HTTP `409 Conflict`, and unexpected runtime exceptions log internally while returning a generic HTTP `500` payload without leaking stack traces or SQL structure. A companion IP-resolution helper inspects `X-Forwarded-For` and `X-Real-IP` headers (defaulting to a local token for direct loopback connections) so login throttling keys failed attempts by both normalized username and client IP address.
 
 ### 4.2.2 Optimistic Concurrency Control and Atomic Invoicing
 
@@ -144,7 +144,7 @@ Listing 4.2: Atomic Invoice Issuance with Row Locking and Version Verification
 
 *Source: Own elaboration.*
 
-Listing 4.2 illustrates how parameterized tagged-template SQL (`$queryRaw`) enables PostgreSQL's `FOR UPDATE` locking without introducing SQL injection risk [28], [30]. Passing `version` into `issueInvoice` closes a subtle operational race: if a technician edits line items and re-completes a job while an administrator is reviewing an older browser snapshot, `row.version !== version` fails cleanly before any invoice number is reserved, forcing the administrator to inspect the updated total prior to issuing the bill. Voiding an unpaid invoice follows the inverse atomic pattern, updating the invoice status to `VOID`, recording the mandatory reason in the audit log, returning the service job to `COMPLETED`, and incrementing `version` while preserving the voided invoice row permanently.
+Listing 4.2 illustrates how parameterized tagged-template SQL (`$queryRaw`) enables PostgreSQL's `FOR UPDATE` locking without introducing SQL injection risk [19], [32]. Passing `version` into `issueInvoice` closes a subtle operational race: if a technician edits line items and re-completes a job while an administrator is reviewing an older browser snapshot, `row.version !== version` fails cleanly before any invoice number is reserved, forcing the administrator to inspect the updated total prior to issuing the bill. Voiding an unpaid invoice follows the inverse atomic pattern, updating the invoice status to `VOID`, recording the mandatory reason in the audit log, returning the service job to `COMPLETED`, and incrementing `version` while preserving the voided invoice row permanently.
 
 ### 4.2.3 Fixed-Precision Financial Arithmetic and Workshop Time Zone
 
@@ -195,7 +195,7 @@ For workshop owners needing offline bookkeeping or spreadsheet review, an admini
 
 Browser communication flows through a thin typed `fetch` wrapper configured with `credentials: 'same-origin'` so `HttpOnly` session cookies attach automatically without exposing tokens to JavaScript. Any HTTP `401` response triggers a clean redirect back to the login view, while structured error payloads hydrate an `ApiError` class preserving HTTP status and machine-readable error codes (`VERSION_CONFLICT`, `INVALID_STATE`, `ALREADY_INVOICED`).
 
-To fulfill NFR-03 (bounded near-real-time synchronization within 5 seconds across active and inactive workstation screens), operational views use TanStack Query configured with `refetchInterval: 5000` and `refetchIntervalInBackground: true` [31]. Enabling background refetching ensures that a secondary workshop monitor or inactive browser tab continues refreshing the service queue without requiring manual focus or page reload. When a staff member executes a local mutation (such as advancing a job to `IN_PROGRESS` or adding a spare part), the mutation callback immediately invalidates affected query keys (`jobs`, `job`, `dashboard`, `invoices`) for sub-second feedback on the originating workstation. If a stale mutation returns HTTP `409 VERSION_CONFLICT`, the detail view displays an explicit conflict banner and automatically refetches the latest server version so the user can review intervening edits safely. All currency values render using the `tr-TR` locale prefixed with `₺` and two fractional digits.
+To fulfill NFR-03 (bounded near-real-time synchronization within 5 seconds across active and inactive workstation screens), operational views use TanStack Query configured with `refetchInterval: 5000` and `refetchIntervalInBackground: true` [29]. Enabling background refetching ensures that a secondary workshop monitor or inactive browser tab continues refreshing the service queue without requiring manual focus or page reload. When a staff member executes a local mutation (such as advancing a job to `IN_PROGRESS` or adding a spare part), the mutation callback immediately invalidates affected query keys (`jobs`, `job`, `dashboard`, `invoices`) for sub-second feedback on the originating workstation. If a stale mutation returns HTTP `409 VERSION_CONFLICT`, the detail view displays an explicit conflict banner and automatically refetches the latest server version so the user can review intervening edits safely. All currency values render using the `tr-TR` locale prefixed with `₺` and two fractional digits.
 
 ### 4.3.2 Implemented User Interface Modules
 
@@ -251,9 +251,9 @@ Together, Figures 4.1 through 4.6 demonstrate that every functional requirement 
 
 ## 4.4 Containerized Deployment: Demonstration Setup versus Production Hardening
 
-To satisfy portability and single-command reproducibility (NFR-09), AutoServis Pro is packaged with a multi-stage Dockerfile based on `node:24-bookworm-slim` and a Docker Compose orchestration file pairing the Next.js production container with `postgres:16-alpine` [32]. The build stage installs exact locked dependencies using `npm ci`, generates the Prisma client, and compiles the production Next.js bundle; the runtime stage copies the compiled artifacts and executes `prisma migrate deploy`, an idempotent seed script, and `npm start` once PostgreSQL passes its `pg_isready` health check.
+To satisfy portability and single-command reproducibility (NFR-09), AutoServis Pro is packaged with a multi-stage Dockerfile based on `node:24-bookworm-slim` and a Docker Compose orchestration file pairing the Next.js production container with `postgres:16-alpine` [17]. The build stage installs exact locked dependencies using `npm ci`, generates the Prisma client, and compiles the production Next.js bundle; the runtime stage copies the compiled artifacts and executes `prisma migrate deploy`, an idempotent seed script, and `npm start` once PostgreSQL passes its `pg_isready` health check.
 
-In accordance with OWASP A02:2025 (Security Misconfiguration) and the configuration-hygiene principles reviewed by Martins et al. [21], [22], it is critical to distinguish clearly between a locally deployable demonstration image and a hardened production deployment. The repository's default Docker Compose configuration is intentionally tuned so an evaluator or supervisor can launch and explore all three roles immediately on `http://localhost:3000` without TLS certificates or manual database setup: it runs the idempotent demo seed script on startup (creating documented demonstration accounts with known passwords), sets `INSECURE_COOKIES=1` so `HttpOnly` session cookies work over plain HTTP on loopback, and maps PostgreSQL port `5432` onto the host so local automated tests and benchmarks can connect directly to the isolated `autoservis_test` database.
+In accordance with OWASP A02:2025 (Security Misconfiguration) and the configuration-hygiene principles reviewed by Martins et al. [22], [23], it is critical to distinguish clearly between a locally deployable demonstration image and a hardened production deployment. The repository's default Docker Compose configuration is intentionally tuned so an evaluator or supervisor can launch and explore all three roles immediately on `http://localhost:3000` without TLS certificates or manual database setup: it runs the idempotent demo seed script on startup (creating documented demonstration accounts with known passwords), sets `INSECURE_COOKIES=1` so `HttpOnly` session cookies work over plain HTTP on loopback, and maps PostgreSQL port `5432` onto the host so local automated tests and benchmarks can connect directly to the isolated `autoservis_test` database.
 
 Deploying AutoServis Pro for live commercial workshop operation requires applying the production hardening controls summarized in Table 4.2.
 
@@ -261,13 +261,13 @@ Table 4.2: Comparison of Local Demonstration Defaults and Production Hardening C
 
 | Configuration Aspect | Default Local Demonstration Setup | Required Production Hardening |
 | :--- | :--- | :--- |
-| Transport encryption and cookies | Plain HTTP on `localhost:3000` with `INSECURE_COOKIES=1` | Deploy behind HTTPS reverse proxy (Nginx or Caddy with TLS) and remove `INSECURE_COOKIES` so cookies enforce the `Secure` attribute [25] |
+| Transport encryption and cookies | Plain HTTP on `localhost:3000` with `INSECURE_COOKIES=1` | Deploy behind HTTPS reverse proxy (Nginx or Caddy with TLS) and remove `INSECURE_COOKIES` so cookies enforce the `Secure` attribute [26] |
 | Initial accounts and credentials | Idempotent seed creates documented demo accounts on container startup | Disable automatic demo seeding in container entrypoint; provision unique staff accounts with strong passwords |
 | Database network exposure | PostgreSQL port `5432` published on host for local test and benchmark execution | Remove host port mapping so PostgreSQL is reachable only on an internal private Docker network |
 | Database authentication and secrets | Default `autoservis` credentials defined in Compose file | Supply high-entropy credentials via environment secrets outside version control |
 | Backup and recovery | Local Docker named volume (`db-data`) | Schedule automated encrypted `pg_dump` backups to off-host storage and test periodic restore drills |
 | Reverse-proxy IP forwarding | Direct loopback connections (`local` fallback for login throttling) | Configure trusted proxy `X-Forwarded-For` header sanitization so per-IP login throttling cannot be spoofed |
 
-*Source: Own elaboration based on [21], [22], [25], [32].*
+*Source: Own elaboration based on [17], [22], [23], [26].*
 
 Explicitly documenting the boundary in Table 4.2 ensures that evaluators can reproduce the full containerized system in seconds while preventing demonstration conveniences from ever being mistaken for production security defaults. Chapter 5 evaluates the implemented system quantitatively through automated testing, live HTTP verification, concurrent load benchmarking, and a pilot usability study.

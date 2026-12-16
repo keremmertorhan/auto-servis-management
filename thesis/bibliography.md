@@ -1,7 +1,5 @@
 # Bibliography
 
-References are formatted in IEEE style and cited throughout the thesis in numerical brackets (`[1]`, `[2]`, …). Entries `[1]`–`[13]` follow their order of first appearance in Chapter 1; remaining entries (`[14]`–`[33]`) will be finalized in strict order of first appearance once Chapters 2–6 are complete.
-
 [1] OECD, *The Digital Transformation of SMEs*. Paris, France: OECD Publishing, 2021. doi: 10.1787/bdb9256a-en.
 
 [2] European Commission, *Report on the State of the Digital Decade 2024*. Brussels, Belgium: Publications Office of the European Union, Jul. 2024. [Online]. Available: https://digital-strategy.ec.europa.eu/en/library/report-state-digital-decade-2024 [Accessed: Dec. 16, 2026].
@@ -32,38 +30,38 @@ References are formatted in IEEE style and cited throughout the thesis in numeri
 
 [15] R. T. Fielding, "Architectural Styles and the Design of Network-based Software Architectures," Ph.D. dissertation, Dept. of Information and Computer Science, Univ. of California, Irvine, CA, USA, 2000.
 
-[16] E. F. Codd, "A Relational Model of Data for Large Shared Data Banks," *Communications of the ACM*, vol. 13, no. 6, pp. 377–387, Jun. 1970. doi: 10.1145/362384.362685.
+[16] Vercel Inc., *Next.js Documentation (v16.2.9)*. [Online]. Available: https://nextjs.org/docs [Accessed: Dec. 16, 2026].
 
-[17] H. T. Kung and J. T. Robinson, "On Optimistic Methods for Concurrency Control," *ACM Transactions on Database Systems (TODS)*, vol. 6, no. 2, pp. 213–226, Jun. 1981. doi: 10.1145/319566.319567.
+[17] Docker Inc., *Docker Engine and Docker Compose Documentation*. [Online]. Available: https://docs.docker.com/ [Accessed: Dec. 16, 2026].
 
-[18] H. Berenson, P. Bernstein, J. Gray, J. Melton, E. O'Neil, and P. O'Neil, "A Critique of ANSI SQL Isolation Levels," in *Proc. ACM SIGMOD International Conference on Management of Data*, San Jose, CA, USA, May 1995, pp. 1–10. doi: 10.1145/223784.223785.
+[18] E. F. Codd, "A Relational Model of Data for Large Shared Data Banks," *Communications of the ACM*, vol. 13, no. 6, pp. 377–387, Jun. 1970. doi: 10.1145/362384.362685.
 
-[19] R. S. Sandhu, E. J. Coyne, H. L. Feinstein, and C. E. Youman, "Role-Based Access Control Models," *IEEE Computer*, vol. 29, no. 2, pp. 38–47, Feb. 1996. doi: 10.1109/2.485845.
+[19] PostgreSQL Global Development Group, *PostgreSQL 16 Documentation*. [Online]. Available: https://www.postgresql.org/docs/16/ [Accessed: Dec. 16, 2026].
 
-[20] N. Provos and D. Mazières, "A Future-Adaptable Password Scheme," in *Proc. USENIX Annual Technical Conference (FREENIX Track)*, Monterey, CA, USA, Jun. 1999, pp. 81–91. [Online]. Available: https://www.usenix.org/conference/1999-usenix-annual-technical-conference/future-adaptable-password-scheme [Accessed: Dec. 16, 2026].
+[20] H. Berenson, P. Bernstein, J. Gray, J. Melton, E. O'Neil, and P. O'Neil, "A Critique of ANSI SQL Isolation Levels," in *Proc. ACM SIGMOD International Conference on Management of Data*, San Jose, CA, USA, May 1995, pp. 1–10. doi: 10.1145/223784.223785.
 
-[21] OWASP Foundation, *OWASP Top 10:2025 — The Ten Most Critical Web Application Security Risks*, 2025. [Online]. Available: https://top10.owasp.org/2025/ [Accessed: Dec. 16, 2026].
+[21] H. T. Kung and J. T. Robinson, "On Optimistic Methods for Concurrency Control," *ACM Transactions on Database Systems (TODS)*, vol. 6, no. 2, pp. 213–226, Jun. 1981. doi: 10.1145/319566.319567.
 
-[22] S. L. Martins, F. M. da Cruz, R. P. de Araújo, and C. M. R. da Silva, "Systematic literature review on security misconfigurations in web applications," *International Journal of Computers and Applications*, vol. 46, no. 10, pp. 840–852, Aug. 2024. doi: 10.1080/1206212X.2024.2390977.
+[22] OWASP Foundation, *OWASP Top 10:2025 — The Ten Most Critical Web Application Security Risks*, 2025. [Online]. Available: https://top10.owasp.org/2025/ [Accessed: Dec. 16, 2026].
 
-[23] OWASP Foundation, *Session Management Cheat Sheet*, OWASP Cheat Sheet Series. [Online]. Available: https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html [Accessed: Dec. 16, 2026].
+[23] S. L. Martins, F. M. da Cruz, R. P. de Araújo, and C. M. R. da Silva, "Systematic literature review on security misconfigurations in web applications," *International Journal of Computers and Applications*, vol. 46, no. 10, pp. 840–852, Aug. 2024. doi: 10.1080/1206212X.2024.2390977.
 
-[24] OWASP Foundation, *Cross-Site Request Forgery Prevention Cheat Sheet*, OWASP Cheat Sheet Series. [Online]. Available: https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html [Accessed: Dec. 16, 2026].
+[24] N. Provos and D. Mazières, "A Future-Adaptable Password Scheme," in *Proc. USENIX Annual Technical Conference (FREENIX Track)*, Monterey, CA, USA, Jun. 1999, pp. 81–91. [Online]. Available: https://www.usenix.org/conference/1999-usenix-annual-technical-conference/future-adaptable-password-scheme [Accessed: Dec. 16, 2026].
 
-[25] A. Barth, *HTTP State Management Mechanism*, Internet Engineering Task Force (IETF), RFC 6265, Apr. 2011. [Online]. Available: https://www.rfc-editor.org/rfc/rfc6265 [Accessed: Dec. 16, 2026].
+[25] OWASP Foundation, *Session Management Cheat Sheet*, OWASP Cheat Sheet Series. [Online]. Available: https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html [Accessed: Dec. 16, 2026].
 
-[26] I. Fette and A. Melnikov, *The WebSocket Protocol*, Internet Engineering Task Force (IETF), RFC 6455, Dec. 2011. [Online]. Available: https://www.rfc-editor.org/rfc/rfc6455 [Accessed: Dec. 16, 2026].
+[26] A. Barth, *HTTP State Management Mechanism*, Internet Engineering Task Force (IETF), RFC 6265, Apr. 2011. [Online]. Available: https://www.rfc-editor.org/rfc/rfc6265 [Accessed: Dec. 16, 2026].
 
-[27] WHATWG, *HTML Living Standard — Section 9.2 Server-Sent Events*. [Online]. Available: https://html.spec.whatwg.org/multipage/server-sent-events.html [Accessed: Dec. 16, 2026].
+[27] OWASP Foundation, *Cross-Site Request Forgery Prevention Cheat Sheet*, OWASP Cheat Sheet Series. [Online]. Available: https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html [Accessed: Dec. 16, 2026].
 
-[28] PostgreSQL Global Development Group, *PostgreSQL 16 Documentation*. [Online]. Available: https://www.postgresql.org/docs/16/ [Accessed: Dec. 16, 2026].
+[28] R. S. Sandhu, E. J. Coyne, H. L. Feinstein, and C. E. Youman, "Role-Based Access Control Models," *IEEE Computer*, vol. 29, no. 2, pp. 38–47, Feb. 1996. doi: 10.1109/2.485845.
 
-[29] Vercel Inc., *Next.js Documentation (v16.2.9)*. [Online]. Available: https://nextjs.org/docs [Accessed: Dec. 16, 2026].
+[29] TanStack, *TanStack Query Documentation (v5.108.4)*. [Online]. Available: https://tanstack.com/query/v5/docs [Accessed: Dec. 16, 2026].
 
-[30] Prisma Data Inc., *Prisma ORM Documentation (v6.19.3)*. [Online]. Available: https://www.prisma.io/docs [Accessed: Dec. 16, 2026].
+[30] WHATWG, *HTML Living Standard — Section 9.2 Server-Sent Events*. [Online]. Available: https://html.spec.whatwg.org/multipage/server-sent-events.html [Accessed: Dec. 16, 2026].
 
-[31] TanStack, *TanStack Query Documentation (v5.108.4)*. [Online]. Available: https://tanstack.com/query/v5/docs [Accessed: Dec. 16, 2026].
+[31] I. Fette and A. Melnikov, *The WebSocket Protocol*, Internet Engineering Task Force (IETF), RFC 6455, Dec. 2011. [Online]. Available: https://www.rfc-editor.org/rfc/rfc6455 [Accessed: Dec. 16, 2026].
 
-[32] Docker Inc., *Docker Engine and Docker Compose Documentation*. [Online]. Available: https://docs.docker.com/ [Accessed: Dec. 16, 2026].
+[32] Prisma Data Inc., *Prisma ORM Documentation (v6.19.3)*. [Online]. Available: https://www.prisma.io/docs [Accessed: Dec. 16, 2026].
 
 [33] S. Almasi, K. Bahaadinbeigy, H. Ahmadi, S. Sohrabei, and R. Rabiei, "Usability Evaluation of Dashboards: A Systematic Literature Review of Tools," *BioMed Research International*, vol. 2023, Art. no. 9990933, Feb. 2023. doi: 10.1155/2023/9990933.

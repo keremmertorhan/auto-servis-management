@@ -43,18 +43,18 @@ Table 3.2: Non-Functional Requirements Specification (NFR-01 to NFR-10)
 
 | ID | Quality Characteristic | Quantitative Acceptance Target | Supporting Architectural Mechanism | Verification Method |
 | :--- | :--- | :--- | :--- | :--- |
-| NFR-01 | Performance Efficiency (Reads) | Over a 25,000-job dataset with 16 concurrent polling clients, filtered job lists and substring search achieve p95 latency of at most 500 ms; customer search and 30-job vehicle history achieve p95 latency of at most 250 ms. | Composite B-Tree indexes and PostgreSQL trigram GIN indexes on customer names and vehicle plates [28]. | End-to-end concurrent HTTP benchmark (200 runs per endpoint) |
-| NFR-02 | Performance Efficiency (Writes) | Issuing a 25-line-item invoice inside a full ACID transaction under concurrent background polling achieves p95 latency of at most 1,000 ms with zero errors. | Single PostgreSQL transaction with targeted row locks, version verification, and nested batch line insertion [28], [30]. | End-to-end concurrent HTTP benchmark (200 invoice transactions) |
-| NFR-03 | Responsiveness (Near-Real-Time) | A job status change committed by one user becomes visible on other connected workstations (both active and background browser tabs) within at most 5 seconds. | TanStack Query periodic polling every 5,000 ms with background refetching enabled plus immediate local cache invalidation [31]. | Live HTTP propagation smoke test and staggered 5-second polling trials |
-| NFR-04 | Security (Authentication and Transport) | Zero plaintext passwords stored; 256-bit session tokens stored exclusively as SHA-256 digests; HttpOnly and SameSite=Lax cookies; CSRF Origin validation on all state-mutating HTTP requests. | Adaptive bcrypt hashing (cost 12), server-side session storage, RFC 6265 cookie flags, and Host/Origin header checks [20], [23], [24], [25]. | Automated authentication and HTTP transport tests (TC-AUTH-01 to TC-AUTH-05, TC-HTTP-01 to TC-HTTP-03) |
-| NFR-05 | Security (Authorization) | 100% server-side enforcement of role permissions and object-level ownership; unauthorized requests always return HTTP 403 or 404 without leaking financial data. | Centralized server-side authorization matrix, per-location query scoping, and role-based response filtering [19], [21]. | Automated RBAC and HTTP suites (TC-RBAC-01 to TC-RBAC-08, TC-LOC-01, TC-HTTP-04) |
-| NFR-06 | Reliability (Data Integrity and Concurrency) | Zero lost updates under concurrent job edits, zero stale-version billings, and zero duplicate or gapped invoice numbers under parallel invoicing. | Hybrid OCC version checks, PCC SELECT FOR UPDATE row locks, partial unique index, and SQL CHECK constraints [17], [28]. | Automated concurrency race suite (TC-CONC-01 to TC-CONC-06, TC-HTTP-05) |
-| NFR-07 | Reliability (Financial Accuracy) | Zero binary floating-point rounding drift across subtotals, 20% VAT calculations, and invoice totals. | Fixed-precision PostgreSQL DECIMAL columns paired with arbitrary-precision decimal arithmetic and half-up commercial rounding [28], [30]. | Automated financial domain unit tests |
+| NFR-01 | Performance Efficiency (Reads) | Over a 25,000-job dataset with 16 concurrent polling clients, filtered job lists and substring search achieve p95 latency of at most 500 ms; customer search and 30-job vehicle history achieve p95 latency of at most 250 ms. | Composite B-Tree indexes and PostgreSQL trigram GIN indexes on customer names and vehicle plates [19]. | End-to-end concurrent HTTP benchmark (200 runs per endpoint) |
+| NFR-02 | Performance Efficiency (Writes) | Issuing a 25-line-item invoice inside a full ACID transaction under concurrent background polling achieves p95 latency of at most 1,000 ms with zero errors. | Single PostgreSQL transaction with targeted row locks, version verification, and nested batch line insertion [19], [32]. | End-to-end concurrent HTTP benchmark (200 invoice transactions) |
+| NFR-03 | Responsiveness (Near-Real-Time) | A job status change committed by one user becomes visible on other connected workstations (both active and background browser tabs) within at most 5 seconds. | TanStack Query periodic polling every 5,000 ms with background refetching enabled plus immediate local cache invalidation [29]. | Live HTTP propagation smoke test and staggered 5-second polling trials |
+| NFR-04 | Security (Authentication and Transport) | Zero plaintext passwords stored; 256-bit session tokens stored exclusively as SHA-256 digests; HttpOnly and SameSite=Lax cookies; CSRF Origin validation on all state-mutating HTTP requests. | Adaptive bcrypt hashing (cost 12), server-side session storage, RFC 6265 cookie flags, and Host/Origin header checks [24], [25], [26], [27]. | Automated authentication and HTTP transport tests (TC-AUTH-01 to TC-AUTH-05, TC-HTTP-01 to TC-HTTP-03) |
+| NFR-05 | Security (Authorization) | 100% server-side enforcement of role permissions and object-level ownership; unauthorized requests always return HTTP 403 or 404 without leaking financial data. | Centralized server-side authorization matrix, per-location query scoping, and role-based response filtering [22], [28]. | Automated RBAC and HTTP suites (TC-RBAC-01 to TC-RBAC-08, TC-LOC-01, TC-HTTP-04) |
+| NFR-06 | Reliability (Data Integrity and Concurrency) | Zero lost updates under concurrent job edits, zero stale-version billings, and zero duplicate or gapped invoice numbers under parallel invoicing. | Hybrid OCC version checks, PCC SELECT FOR UPDATE row locks, partial unique index, and SQL CHECK constraints [19], [21]. | Automated concurrency race suite (TC-CONC-01 to TC-CONC-06, TC-HTTP-05) |
+| NFR-07 | Reliability (Financial Accuracy) | Zero binary floating-point rounding drift across subtotals, 20% VAT calculations, and invoice totals. | Fixed-precision PostgreSQL DECIMAL columns paired with arbitrary-precision decimal arithmetic and half-up commercial rounding [19], [32]. | Automated financial domain unit tests |
 | NFR-08 | Accountability (Auditability) | 100% of mutating workflow, status, and billing operations produce an atomic audit entry recording actor identity, action, entity reference, and timestamp. | Transactional audit logging executed inside the same database transaction as the parent mutation. | Integration verification (TC-INV-07) |
-| NFR-09 | Portability and Reproducibility | Full application and PostgreSQL 16 database start cleanly from a single container orchestration command with deterministic schema migrations. | Multi-stage Docker image built via lockfile-verified installation and Docker Compose health-checked startup [32]. | Clean container rebuild and live HTTP smoke verification |
+| NFR-09 | Portability and Reproducibility | Full application and PostgreSQL 16 database start cleanly from a single container orchestration command with deterministic schema migrations. | Multi-stage Docker image built via lockfile-verified installation and Docker Compose health-checked startup [17]. | Clean container rebuild and live HTTP smoke verification |
 | NFR-10 | Maintainability and Usability | Zero TypeScript type errors and zero lint errors across the codebase; core domain logic decoupled from HTTP handlers; pilot System Usability Scale (SUS) mean score of at least 70 out of 100. | Four-layer modular architecture with pure domain modules and role-tailored user interface [12], [13], [14]. | Static analysis, 50 automated tests, and pilot SUS usability evaluation |
 
-*Source: Own elaboration based on [10], [11], [12], [13], [21].*
+*Source: Own elaboration based on [10], [11], [12], [13], [22].*
 
 Defining explicit numerical criteria in Table 3.2 eliminates subjective evaluation. Every non-functional requirement maps to an automated script, benchmark measurement, or standardized usability score reported in Chapter 5.
 
@@ -66,7 +66,7 @@ The requirements specified in Tables 3.1 and 3.2 adhere strictly to the unified 
 
 ### 3.2.1 Role-Permission Matrix and Object-Level Isolation
 
-Following the RBAC model reviewed in Section 2.4.3 [19], AutoServis Pro defines sixteen atomic permissions grouped across three organizational roles reflecting a small automotive workshop's division of duties: Administrator (workshop owner or manager), Receptionist (front-desk intake coordinator), and Technician (bay mechanic). Table 3.3 defines the complete server-side permission matrix.
+Following the RBAC model reviewed in Section 2.4.3 [28], AutoServis Pro defines sixteen atomic permissions grouped across three organizational roles reflecting a small automotive workshop's division of duties: Administrator (workshop owner or manager), Receptionist (front-desk intake coordinator), and Technician (bay mechanic). Table 3.3 defines the complete server-side permission matrix.
 
 Table 3.3: Server-Side Role-Based Access Control Matrix
 
@@ -89,7 +89,7 @@ Table 3.3: Server-Side Role-Based Access Control Matrix
 | report:revenue | Allowed | Denied | Denied |
 | audit:read | Allowed | Denied | Denied |
 
-*Source: Own elaboration based on [19], [21].*
+*Source: Own elaboration based on [22], [28].*
 
 Role checks alone are insufficient when operational ownership boundaries exist within a role. AutoServis Pro therefore enforces two additional object-level rules inside the service layer: first, a technician holding `job:updateStatus` and `job:editItems` can mutate only those service jobs where `technician_id` matches the authenticated actor's user identifier; second, every job, invoice, and dashboard query automatically filters by the authenticated user's `location_id`, preventing cross-branch data exposure even if an identifier is guessed. In addition, technicians cannot enter custom line-item prices: when a technician adds a spare part or standard labour item, the server ignores any client-supplied unit price and copies the authoritative price directly from the parts catalogue.
 
@@ -123,7 +123,7 @@ Two critical invariants are visible in Figure 3.1. First, manual status transiti
 
 ### 3.3.1 Four-Layer Modular Monolith Architecture
 
-Consistent with the architectural trade-off analysis in Section 2.1 [10], [14], AutoServis Pro is structured as a four-layer modular monolith running inside a single Next.js application container backed by PostgreSQL 16 [28], [29]. Figure 3.2 illustrates the vertical layers and strict downward dependency direction from browser clients to database storage.
+Consistent with the architectural trade-off analysis in Section 2.1 [10], [14], AutoServis Pro is structured as a four-layer modular monolith running inside a single Next.js application container backed by PostgreSQL 16 [16], [19]. Figure 3.2 illustrates the vertical layers and strict downward dependency direction from browser clients to database storage.
 
 ```mermaid
 flowchart TD
@@ -145,7 +145,7 @@ flowchart TD
 
 Figure 3.2: Four-Layer Modular Monolith Architecture
 
-*Source: Own elaboration based on [14], [28], [29], [30].*
+*Source: Own elaboration based on [14], [16], [19], [32].*
 
 A foundational security boundary illustrated in Figure 3.2 is the separation between the Request Proxy Guard and the Service Layer. The proxy layer checks solely for the presence of a session cookie to redirect unauthenticated browser navigation cleanly to the login screen (HTTP `307`). It is never trusted as a security gate: every API handler and service method independently validates the cryptographic session digest against PostgreSQL, verifies that the user account remains active, enforces CSRF origin checks on mutations, validates request payloads against strict schemas, and authorizes permissions before accessing data. Direct HTTP requests that bypass the web interface therefore encounter identical security and integrity rules.
 
@@ -183,24 +183,24 @@ Figure 3.3: Authenticated Service Job Mutation Sequence
 
 *Source: Own elaboration.*
 
-As Figure 3.3 demonstrates, the API layer attaches a `Server-Timing` HTTP header to responses for transparent server-side latency observability, while any domain error (`UnauthorizedError`, `ForbiddenError`, `NotFoundError`, `ValidationError`, `ConflictError`, or `TooManyRequestsError`) maps deterministically to its corresponding HTTP status code (`401`, `403`, `404`, `422`, `409`, or `429`) without exposing raw stack traces or database internals. Upon a successful commit, the client invalidates its local job and dashboard query caches immediately while other open terminals observe the updated state within their 5-second background polling cycle [31].
+As Figure 3.3 demonstrates, the API layer attaches a `Server-Timing` HTTP header to responses for transparent server-side latency observability, while any domain error (`UnauthorizedError`, `ForbiddenError`, `NotFoundError`, `ValidationError`, `ConflictError`, or `TooManyRequestsError`) maps deterministically to its corresponding HTTP status code (`401`, `403`, `404`, `422`, `409`, or `429`) without exposing raw stack traces or database internals. Upon a successful commit, the client invalidates its local job and dashboard query caches immediately while other open terminals observe the updated state within their 5-second background polling cycle [29].
 
 ## 3.4 Security Architecture Design
 
-Defensive controls are designed systematically against the OWASP Top 10:2025 categories established in Section 2.4 [21] and implemented as reusable server-side primitives rather than ad-hoc checks:
+Defensive controls are designed systematically against the OWASP Top 10:2025 categories established in Section 2.4 [22] and implemented as reusable server-side primitives rather than ad-hoc checks:
 
-1. Adaptive password verification and anti-enumeration (A04:2025, A07:2025): Staff passwords are salted and hashed using bcrypt with a work factor of 12 [20]. When an unrecognized username or deactivated account attempts to log in, the authentication service still executes a dummy bcrypt comparison before returning a uniform error message, preventing attackers from enumerating valid usernames through response-time side channels.
+1. Adaptive password verification and anti-enumeration (A04:2025, A07:2025): Staff passwords are salted and hashed using bcrypt with a work factor of 12 [24]. When an unrecognized username or deactivated account attempts to log in, the authentication service still executes a dummy bcrypt comparison before returning a uniform error message, preventing attackers from enumerating valid usernames through response-time side channels.
 2. Composite login throttling (A07:2025): Failed authentication attempts are tracked in a sliding 15-minute window keyed by both normalized username and client IP address (`5` consecutive failures return HTTP `429 Too Many Requests`). Keying by both dimensions prevents an external attacker on one network address from locking out legitimate workshop staff logging in from another terminal, while bounding dictionary attacks per source address.
-3. Hardened stateful session cookies (A04:2025, A07:2025): Successful logins generate 32 cryptographically random bytes encoded in `base64url`. Only the SHA-256 hex digest is persisted in the `sessions` table, ensuring that a read-only database compromise cannot directly replay active sessions [23]. Cookies are issued with `HttpOnly`, `SameSite=Lax`, `Path=/`, and `Secure` (enabled by default in production unless explicitly overridden for plain-HTTP local demonstration) [25]. Sessions extend automatically on an 8-hour sliding shift window and verify `user.isActive` on every request so deactivated accounts lose access instantaneously.
-4. Layered CSRF mitigation (A01:2025): Every state-mutating HTTP request (`POST`, `PUT`, `PATCH`, `DELETE`) verifies that the browser's `Origin` header matches the expected server `Host` or `X-Forwarded-Host` value, complementing `SameSite=Lax` cookie semantics [24].
-5. Schema validation and SQL injection defense (A05:2025): All request bodies and query parameters pass through strict typed schema validation before entering service methods. Database access relies on parameterized ORM queries [30], and raw SQL queries used for row-level locking bind parameters exclusively through tagged template literals rather than string interpolation.
+3. Hardened stateful session cookies (A04:2025, A07:2025): Successful logins generate 32 cryptographically random bytes encoded in `base64url`. Only the SHA-256 hex digest is persisted in the `sessions` table, ensuring that a read-only database compromise cannot directly replay active sessions [25]. Cookies are issued with `HttpOnly`, `SameSite=Lax`, `Path=/`, and `Secure` (enabled by default in production unless explicitly overridden for plain-HTTP local demonstration) [26]. Sessions extend automatically on an 8-hour sliding shift window and verify `user.isActive` on every request so deactivated accounts lose access instantaneously.
+4. Layered CSRF mitigation (A01:2025): Every state-mutating HTTP request (`POST`, `PUT`, `PATCH`, `DELETE`) verifies that the browser's `Origin` header matches the expected server `Host` or `X-Forwarded-Host` value, complementing `SameSite=Lax` cookie semantics [27].
+5. Schema validation and SQL injection defense (A05:2025): All request bodies and query parameters pass through strict typed schema validation before entering service methods. Database access relies on parameterized ORM queries [32], and raw SQL queries used for row-level locking bind parameters exclusively through tagged template literals rather than string interpolation.
 6. Financial privilege separation and transactional auditing (A01:2025, A09:2025): Technicians hold zero invoice or price-override permissions, financial fields are redacted server-side from technician dashboard and vehicle-history responses, and every mutating workflow writes an audit log entry inside the same ACID transaction so no state change can commit without an accountability record.
 
 ## 3.5 Concurrency Control Design
 
 A central engineering challenge in multi-user workshop software is maintaining data consistency when staff operate on the same service job simultaneously. Consider two concrete race conditions: first, a technician adds a spare part or reopens a completed job after an administrator has already loaded the job screen to review totals and click "Issue Invoice"; second, a technician submits a status change at the exact millisecond the administrator submits an invoice issuance request for that same job.
 
-To resolve both cross-request staleness and simultaneous commit races cleanly, AutoServis Pro implements a three-layer hybrid concurrency control strategy combining Optimistic Concurrency Control [17], Pessimistic Row-Level Locking [9], [28], and database-enforced uniqueness constraints:
+To resolve both cross-request staleness and simultaneous commit races cleanly, AutoServis Pro implements a three-layer hybrid concurrency control strategy combining Optimistic Concurrency Control [21], Pessimistic Row-Level Locking [9], [19], and database-enforced uniqueness constraints:
 
 1. Optimistic version propagation on all mutations: Every `service_jobs` row carries a monotonically increasing integer `version` initialized to `1`. Every mutating operation (updating status, assigning a technician, adding or removing a line item, and issuing an invoice) requires the client to submit the `version` it loaded. If another user modified the job in the meantime, the version mismatch triggers HTTP `409 Conflict` (`VERSION_CONFLICT`), preventing both lost updates and blind billing of unreviewed line items.
 2. Pessimistic row-level locking with deterministic lock order for invoicing: When an administrator issues an invoice, the service opens a PostgreSQL transaction and acquires an exclusive row lock on the target job (`SELECT id, status, version, location_id FROM service_jobs WHERE id = $1 FOR UPDATE`) before verifying location ownership, `COMPLETED` status, and exact `version` equality. Next, it locks the yearly row in `invoice_counters` (`SELECT last_number FROM invoice_counters WHERE year = $1 FOR UPDATE`) to reserve the next gap-free sequential number (`INV-YYYY-NNNNNN`). Because all invoicing transactions acquire locks in the identical order (`service_jobs` followed by `invoice_counters`), circular wait deadlocks are structurally prevented [9].
@@ -238,7 +238,7 @@ sequenceDiagram
 
 Figure 3.4: Dual-Locking Concurrency Control Sequence for Job Mutation and Invoice Issuance
 
-*Source: Own elaboration based on [8], [9], [17], [28].*
+*Source: Own elaboration based on [8], [9], [19], [21].*
 
 Every possible execution ordering under Figure 3.4 yields a strictly consistent outcome. If the administrator's transaction acquires the `FOR UPDATE` lock first, the invoice commits with the exact reviewed line items, the job advances to `INVOICED` (`version = 4`), and the technician's blocked update matches zero rows and receives HTTP `409 Conflict`. Conversely, if the technician's update commits first (either reopening the job to `IN_PROGRESS` or adding a line item that increments `version` to `4`), the administrator's transaction immediately observes the post-commit row under `FOR UPDATE` and rejects invoicing with HTTP `409` (`INVALID_STATE` or `VERSION_CONFLICT`), prompting the administrator to reload and review the latest job items before issuing a bill.
 
@@ -389,7 +389,7 @@ Deletion behavior across foreign keys in Figure 3.5 is configured defensively to
 
 ### 3.6.2 Normalization Analysis and Intentional Snapshot Denormalization
 
-The schema in Figure 3.5 satisfies First, Second, and Third Normal Form (1NF to 3NF) across all operational master and transactional tables [9], [16]:
+The schema in Figure 3.5 satisfies First, Second, and Third Normal Form (1NF to 3NF) across all operational master and transactional tables [9], [18]:
 
 1. First Normal Form (1NF): Every attribute stores a single atomic value. Work line items and invoice lines are stored in dedicated child tables (`job_line_items` and `invoice_lines`) rather than embedded JSON arrays, and status changes append discrete rows to `job_status_history` instead of overwriting timestamp columns.
 2. Second Normal Form (2NF): Twelve tables use single-column surrogate UUID or token-hash primary keys and `invoice_counters` uses a single integer `year` primary key, eliminating any possibility of partial key dependencies.
@@ -399,7 +399,7 @@ Strict 3NF is intentionally relaxed in two clearly bounded historical locations 
 
 ### 3.6.3 Engine-Level Constraints and Indexing Strategy
 
-To ensure data integrity even if database access occurs outside the application service layer, critical business invariants and performance indexes are defined directly inside the PostgreSQL migration schema [28]. Table 3.4 summarizes all storage-engine constraints and index families.
+To ensure data integrity even if database access occurs outside the application service layer, critical business invariants and performance indexes are defined directly inside the PostgreSQL migration schema [19]. Table 3.4 summarizes all storage-engine constraints and index families.
 
 Table 3.4: Database-Level Integrity Constraints and Indexing Strategy
 
@@ -412,7 +412,7 @@ Table 3.4: Database-Level Integrity Constraints and Indexing Strategy
 | Trigram GIN indexes | `pg_trgm` GIN indexes on `customers.full_name` and `vehicles.plate` (`gin_trgm_ops`) | Accelerates case-insensitive substring queries (`ILIKE '%term%'`) over multi-year tables without degrading to sequential scans (NFR-01). |
 | Yearly sequence counter | `invoice_counters (year PK, last_number)` locked via `SELECT ... FOR UPDATE` | Guarantees sequential, gap-free `INV-YYYY-NNNNNN` numbering under parallel invoicing (NFR-06). |
 
-*Source: Own elaboration based on [9], [28].*
+*Source: Own elaboration based on [9], [19].*
 
 Combining declarative constraints with targeted composite and trigram indexes ensures that both data integrity and query latency scale predictably as workshop history grows over years of operation.
 
@@ -425,11 +425,11 @@ Table 3.5: Bottleneck Analysis and Redesign Roadmap for Scaling from One to Five
 | Architectural Component | Behavior at 5 Locations (Multiple App Replicas) | Failure Priority | Incremental Redesign Path |
 | :--- | :--- | :--- | :--- |
 | In-memory login throttler | Process-local map is not shared across replicas; an attacker can attempt 5 logins per replica before throttling triggers. | First to break | Move rate-limit counters to a shared Redis key store with atomic increment and 15-minute TTL expiration. |
-| 5-second HTTP polling | 50 to 75 terminals generate 10 to 15 read queries per second, increasing idle database CPU utilization during quiet periods. | Second bottleneck | Replace polling with Server-Sent Events (SSE) [27] fanned out via Redis Pub/Sub channels scoped by `location_id`. |
-| Database connection pools | Multiple stateless application containers each opening Prisma pools can exhaust PostgreSQL's default 100-connection limit. | Third bottleneck | Deploy PgBouncer in transaction-pooling mode in front of PostgreSQL and route heavy reporting queries to a read replica [28]. |
+| 5-second HTTP polling | 50 to 75 terminals generate 10 to 15 read queries per second, increasing idle database CPU utilization during quiet periods. | Second bottleneck | Replace polling with Server-Sent Events (SSE) [30] fanned out via Redis Pub/Sub channels scoped by `location_id`. |
+| Database connection pools | Multiple stateless application containers each opening Prisma pools can exhaust PostgreSQL's default 100-connection limit. | Third bottleneck | Deploy PgBouncer in transaction-pooling mode in front of PostgreSQL and route heavy reporting queries to a read replica [19]. |
 | Location data isolation | Already modeled via `locations`, `users.location_id`, `service_jobs.location_id`, and scoped service queries (verified by TC-LOC-01). | Already prepared | Add a super-administrator role and branch-selector reporting views without altering the core relational schema. |
 | Session management | Sessions reside in PostgreSQL rather than process RAM, so multiple application replicas work immediately without sticky sessions. | Already prepared | Optionally cache validated session lookups briefly in Redis if authentication read volume increases further. |
 
-*Source: Own elaboration based on [8], [27], [28].*
+*Source: Own elaboration based on [8], [19], [30].*
 
 As Table 3.5 demonstrates, choosing a modular monolith backed by normalized location-scoped PostgreSQL tables and database-backed sessions avoids expensive architectural rewrites during growth. Scaling from one workshop to five branches requires no relational schema redesign; instead, it introduces targeted infrastructure components (Redis for shared rate limiting and SSE fan-out, plus PgBouncer and a read replica for database throughput) only when multi-instance traffic actually warrants their operational overhead. Chapter 4 details how this design is realized in code, containerized for reproducible execution, and exposed through role-appropriate user interfaces.

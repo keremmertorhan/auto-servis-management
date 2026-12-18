@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { prisma } from '@/server/db';
 import { hashPassword } from '@/server/auth/password';
@@ -51,15 +51,26 @@ function captureSessionCookie(setCookieHeader: string | null): string {
   return token;
 }
 
+const originalTrustProxy = process.env.TRUST_PROXY;
+
 beforeEach(async () => {
   cookieJar.clear();
   resetLoginThrottle();
+  delete process.env.TRUST_PROXY;
   f = await resetDb();
   const pwHash = await hashPassword('Secret123!');
   await prisma.user.updateMany({
     where: { username: { in: ['admin', 'tech'] } },
     data: { passwordHash: pwHash },
   });
+});
+
+afterEach(() => {
+  if (originalTrustProxy === undefined) {
+    delete process.env.TRUST_PROXY;
+  } else {
+    process.env.TRUST_PROXY = originalTrustProxy;
+  }
 });
 
 describe('HTTP transport, proxy, CSRF, and cookie security', () => {
@@ -172,5 +183,86 @@ describe('HTTP transport, proxy, CSRF, and cookie security', () => {
     );
     expect(staleRes.status).toBe(409);
     expect((await staleRes.json()).error.code).toBe('VERSION_CONFLICT');
+  });
+
+  it('TC-HTTP-07: spoofed X-Forwarded-For and X-Forwarded-Host headers are ignored when TRUST_PROXY is unset', async () => {
+    delete process.env.TRUST_PROXY;
+
+    // Rotating X-Forwarded-For on every failed attempt must NOT evade throttling.
+    for (let i = 1; i <= 5; i++) {
+      const failRes = await loginPost(
+        req('http://localhost:3000/api/auth/login', {
+          method: 'POST',
+          headers: { 'x-forwarded-for': `198.51.100.${i}` },
+          body: { username: 'admin', password: 'wrong-password' },
+        }),
+        undefined,
+      );
+      expect(failRes.status).toBe(401);
+    }
+
+    const bypassAttempt = await loginPost(
+      req('http://localhost:3000/api/auth/login', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '203.0.113.99' },
+        body: { username: 'admin', password: 'Secret123!' },
+      }),
+      undefined,
+    );
+    expect(bypassAttempt.status).toBe(429);
+    expect(Number(bypassAttempt.headers.get('retry-after'))).toBeGreaterThanOrEqual(1);
+
+    // Untrusted X-Forwarded-Host must NOT bypass CSRF origin validation.
+    const spoofedHostCsrf = await loginPost(
+      req('http://localhost:3000/api/auth/login', {
+        method: 'POST',
+        headers: {
+          host: 'localhost:3000',
+          'x-forwarded-host': 'evil.example',
+          origin: 'https://evil.example',
+        },
+        body: { username: 'tech', password: 'Secret123!' },
+      }),
+      undefined,
+    );
+    expect(spoofedHostCsrf.status).toBe(403);
+  });
+
+  it('TC-HTTP-08: per-IP login isolation uses the proxy-appended address when TRUST_PROXY=1', async () => {
+    process.env.TRUST_PROXY = '1';
+
+    for (let i = 0; i < 5; i++) {
+      const failRes = await loginPost(
+        req('http://localhost:3000/api/auth/login', {
+          method: 'POST',
+          headers: { 'x-forwarded-for': '10.0.0.99' },
+          body: { username: 'admin', password: 'wrong-password' },
+        }),
+        undefined,
+      );
+      expect(failRes.status).toBe(401);
+    }
+
+    // Even if the locked client prepends a spoofed leading IP, the proxy-appended rightmost IP stays throttled.
+    const spoofedLeading = await loginPost(
+      req('http://localhost:3000/api/auth/login', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '1.2.3.4, 10.0.0.99' },
+        body: { username: 'admin', password: 'Secret123!' },
+      }),
+      undefined,
+    );
+    expect(spoofedLeading.status).toBe(429);
+
+    // A legitimate administrator behind the same proxy on a different IP can still log in.
+    const legitimateRes = await loginPost(
+      req('http://localhost:3000/api/auth/login', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '10.0.0.10' },
+        body: { username: 'admin', password: 'Secret123!' },
+      }),
+      undefined,
+    );
+    expect(legitimateRes.status).toBe(200);
   });
 });

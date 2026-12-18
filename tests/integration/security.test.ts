@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '@/server/db';
 import { resetDb, type Fixture } from '../helpers';
 import { login, resetLoginThrottle } from '@/server/services/authService';
@@ -55,6 +55,36 @@ describe('Authentication', () => {
     const { session } = await login({ username: 'admin', password: 'Secret123!' });
     await prisma.session.updateMany({ data: { expiresAt: new Date(Date.now() - 1000) } });
     expect(await validateSession(session.token)).toBeNull();
+  });
+
+  it('TC-AUTH-06: login throttling applies progressive exponential backoff and clears on valid login', async () => {
+    let clock = Date.now();
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => clock);
+    try {
+      for (let i = 0; i < 5; i++) {
+        await login({ username: 'admin', password: 'wrong' }, 'local').catch(() => undefined);
+      }
+      // 5th failure sets an initial 15-second cooldown rather than an immediate 15-minute lockout.
+      const firstBlock = await login({ username: 'admin', password: 'Secret123!' }, 'local').catch(e => e);
+      expect(firstBlock.status).toBe(429);
+      expect(firstBlock.retryAfterSeconds).toBe(15);
+
+      // Once 15s pass, another failed attempt doubles the cooldown to 30s.
+      clock += 16_000;
+      const sixthFail = await login({ username: 'admin', password: 'wrong' }, 'local').catch(e => e);
+      expect(sixthFail.status).toBe(401);
+
+      const secondBlock = await login({ username: 'admin', password: 'Secret123!' }, 'local').catch(e => e);
+      expect(secondBlock.status).toBe(429);
+      expect(secondBlock.retryAfterSeconds).toBe(30);
+
+      // After the 30s cooldown expires, a valid login succeeds and resets the failure counter.
+      clock += 31_000;
+      const { user } = await login({ username: 'admin', password: 'Secret123!' }, 'local');
+      expect(user.username).toBe('admin');
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 });
 

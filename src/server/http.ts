@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers';
 import { NextResponse, type NextRequest } from 'next/server';
 import { Prisma } from '@prisma/client';
-import { AppError, ForbiddenError, UnauthorizedError, ValidationError } from './errors';
+import { AppError, ForbiddenError, TooManyRequestsError, UnauthorizedError, ValidationError } from './errors';
 import { SESSION_COOKIE, validateSession } from './auth/session';
 import type { Actor } from './auth/permissions';
 
@@ -54,9 +54,13 @@ function checkOrigin(request: NextRequest) {
 
 function toErrorResponse(error: unknown) {
   if (error instanceof AppError) {
+    const headers: HeadersInit = {};
+    if (error instanceof TooManyRequestsError && error.retryAfterSeconds !== undefined) {
+      headers['Retry-After'] = String(error.retryAfterSeconds);
+    }
     return NextResponse.json(
       { error: { code: error.code, message: error.message, details: error.details } },
-      { status: error.status },
+      { status: error.status, headers },
     );
   }
   if (error instanceof Prisma.PrismaClientKnownRequestError) {

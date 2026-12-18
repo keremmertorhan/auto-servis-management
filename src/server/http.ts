@@ -31,13 +31,24 @@ export function route<C>(handler: Handler<C>) {
 }
 
 /**
+ * Proxy headers (X-Forwarded-For, X-Real-IP, X-Forwarded-Host) are only
+ * trusted when the deployment explicitly opts in via TRUST_PROXY=1|true.
+ */
+export function isTrustedProxy(): boolean {
+  const raw = process.env.TRUST_PROXY?.trim().toLowerCase();
+  return raw === '1' || raw === 'true';
+}
+
+/**
  * Rejects cross-site state-changing requests. Together with SameSite=Lax
  * cookies this protects against CSRF.
  */
 function checkOrigin(request: NextRequest) {
   const origin = request.headers.get('origin');
   if (!origin) return; // non-browser clients (tests, scripts) do not send Origin
-  const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host');
+  const host = isTrustedProxy()
+    ? (request.headers.get('x-forwarded-host') ?? request.headers.get('host'))
+    : request.headers.get('host');
   if (new URL(origin).host !== host) throw new ForbiddenError('Cross-origin request rejected');
 }
 
@@ -88,16 +99,21 @@ export function searchParams(request: NextRequest): Record<string, string> {
 }
 
 /**
- * Resolves the client IP address for per-IP login throttling. Behind a reverse
- * proxy, the first address in X-Forwarded-For is used; direct local requests
- * fall back to X-Real-IP or 'local'.
+ * Resolves the client IP address for per-IP login throttling. Forwarded
+ * headers are ignored unless TRUST_PROXY is explicitly enabled, preventing
+ * clients from spoofing X-Forwarded-For to bypass throttling. Behind a single
+ * trusted reverse proxy, X-Real-IP or the rightmost X-Forwarded-For entry
+ * (appended by the proxy) is used.
  */
 export function clientIp(request: NextRequest): string {
+  if (!isTrustedProxy()) return 'local';
+  const realIp = request.headers.get('x-real-ip')?.trim();
+  if (realIp) return realIp;
   const forwarded = request.headers.get('x-forwarded-for');
   if (forwarded) {
-    const first = forwarded.split(',')[0]?.trim();
-    if (first) return first;
+    const parts = forwarded.split(',').map(part => part.trim()).filter(Boolean);
+    const rightmost = parts[parts.length - 1];
+    if (rightmost) return rightmost;
   }
-  const realIp = request.headers.get('x-real-ip')?.trim();
-  return realIp || 'local';
+  return 'local';
 }

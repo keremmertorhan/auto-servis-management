@@ -26,6 +26,9 @@ services:
       DATABASE_URL: postgresql://autoservis:autoservis@db:5432/autoservis
       NODE_ENV: production
       WORKSHOP_TIMEZONE: Europe/Istanbul
+      # Keep "0" for direct local access so spoofed X-Forwarded-For headers are ignored.
+      # Set to "1" only behind a trusted reverse proxy (e.g. Nginx/Caddy) in production.
+      TRUST_PROXY: "0"
       # Allows session cookies over plain HTTP on localhost for local Docker evaluation.
       # Remove or set to "0" when deploying behind HTTPS in production.
       INSECURE_COOKIES: "1"

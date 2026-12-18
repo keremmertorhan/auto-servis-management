@@ -320,6 +320,7 @@ function startNextServer(): ChildProcess {
       ...process.env,
       NODE_ENV: 'production',
       INSECURE_COOKIES: '1',
+      TRUST_PROXY: '1',
       WORKSHOP_TIMEZONE: process.env.WORKSHOP_TIMEZONE || 'Europe/Istanbul',
     },
     stdio: ['ignore', 'pipe', 'pipe'],

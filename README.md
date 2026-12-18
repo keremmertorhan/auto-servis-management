@@ -3,7 +3,7 @@
 > **Bachelor's Thesis Project (BEng Information Technology — Software Development)**  
 > **Author:** Kerem Mert Orhan (Student No: 97337)  
 > **Institution:** WSB Merito University in Wrocław  
-> **Supervisor:** dr Przemysław Żarnecki  
+> **Supervisor:** MSc Eng. Przemysław Żarnecki  
 > **Topic:** *Design and Implementation of a Web-Based Management System for a Small Business*
 
 ---
@@ -14,7 +14,7 @@ AutoServis Pro is a layered web application for managing day-to-day operations i
 
 Key engineering characteristics:
 - **PostgreSQL 16 + Prisma ORM:** 13-table 3NF schema with controlled invoice snapshot denormalization, SQL `CHECK` constraints, a partial unique index (`invoices_one_active_per_job`), and `pg_trgm` GIN indexes for substring search.
-- **Server-Side Authentication & RBAC:** `bcryptjs` (cost 12) password hashes, timing-safe unknown-user login, `(username, IP)` brute-force throttling, `SHA-256`-hashed server-side sessions (`httpOnly`, `SameSite=Lax`), CSRF `Origin` checks, and role enforcement (`ADMIN`, `RECEPTIONIST`, `TECHNICIAN`) inside the service layer.
+- **Server-Side Authentication & RBAC:** `bcryptjs` (cost 12) password hashes, timing-safe unknown-user login, progressive `(username, IP)` brute-force backoff (`TRUST_PROXY`-gated forwarded headers with `Retry-After`), `SHA-256`-hashed server-side sessions (`httpOnly`, `SameSite=Lax`), CSRF `Origin` checks, and role enforcement (`ADMIN`, `RECEPTIONIST`, `TECHNICIAN`) inside the service layer.
 - **Concurrency Control:** Optimistic locking (`version` → `409 VERSION_CONFLICT`) on all job mutations including invoice issuing, combined with `SELECT ... FOR UPDATE` row locks on the job and sequential yearly invoice counter.
 - **Near-Real-Time Updates:** TanStack Query polls job queues and dashboards every 5 seconds (`refetchIntervalInBackground: true`) so passive displays stay synchronized.
 - **Monthly Reporting & Audit Trail:** 6-month service/revenue summary on the dashboard, admin-only CSV export (`/api/reports/monthly?format=csv`), and transactional `audit_logs` writes.
@@ -41,7 +41,7 @@ docker compose up --build
 The application starts at **http://localhost:3000**, applies Prisma migrations, and seeds initial demo accounts if the database is empty.
 
 > **Demo Configuration vs. Production Hardening:**  
-> The provided `docker-compose.yml` is intentionally configured for **local evaluation and demonstration**: it seeds known demo passwords on first start, sets `INSECURE_COOKIES=1` so cookies work over plain HTTP on `localhost`, and publishes PostgreSQL on host port `5432`. Before deploying on a public network, place the app behind HTTPS, remove `INSECURE_COOKIES`, disable demo seeding, keep PostgreSQL on an internal Docker network (remove `ports`), and use strong randomly generated database credentials.
+> The provided `docker-compose.yml` is intentionally configured for **local evaluation and demonstration**: it seeds known demo passwords on first start, sets `INSECURE_COOKIES=1` so cookies work over plain HTTP on `localhost`, keeps `TRUST_PROXY=0` so untrusted `X-Forwarded-For` headers are ignored on direct connections, and publishes PostgreSQL on host port `5432`. Before deploying on a public network, place the app behind an HTTPS reverse proxy (e.g., Nginx or Caddy), set `TRUST_PROXY=1` so the proxy-appended client IP isolates login throttling per terminal, remove `INSECURE_COOKIES`, disable demo seeding, keep PostgreSQL on an internal Docker network (remove `ports`), and use strong randomly generated database credentials.
 
 ### Demo Accounts
 

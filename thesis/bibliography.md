@@ -6,7 +6,7 @@
 
 [3] Eurostat, *E-business integration — Statistics Explained (Enterprise Resource Planning and Customer Relationship Management adoption by enterprise size class)*. Luxembourg: European Union, 2025. [Online]. Available: https://ec.europa.eu/eurostat/statistics-explained/index.php?title=E-business_integration [Accessed: Dec. 16, 2026].
 
-[4] Turkish Statistical Institute (TurkStat), *Small and Medium Sized Enterprises Statistics, 2023*, Press Release No. 53543, Dec. 2024. Ankara, Türkiye: TurkStat. [Online]. Available: https://data.tuik.gov.tr/Bulten/Index?p=Small-and-Medium-Sized-Enterprises-Statistics-2023-53543&dil=2 [Accessed: Dec. 16, 2026].
+[4] Turkish Statistical Institute (TurkStat), *Small and Medium Sized Enterprises Statistics, 2023*, Press Release No. 53543, Dec. 2024. Ankara, Türkiye: TurkStat. [Online]. Available: https://veriportali.tuik.gov.tr/Bulten/Index?p=Small-and-Medium-Sized-Enterprises-Statistics-2023-53543&dil=2 [Accessed: Dec. 21, 2026].
 
 [5] OECD, *Financing SMEs and Entrepreneurs 2024: An OECD Scoreboard*. Paris, France: OECD Publishing, 2024. doi: 10.1787/fa521246-en.
 
@@ -44,7 +44,7 @@
 
 [22] OWASP Foundation, *OWASP Top 10:2025 — The Ten Most Critical Web Application Security Risks*, 2025. [Online]. Available: https://top10.owasp.org/2025/ [Accessed: Dec. 16, 2026].
 
-[23] S. L. Martins, F. M. da Cruz, R. P. de Araújo, and C. M. R. da Silva, "Systematic literature review on security misconfigurations in web applications," *International Journal of Computers and Applications*, vol. 46, no. 10, pp. 840–852, Aug. 2024. doi: 10.1080/1206212X.2024.2390977.
+[23] M. Souppaya, J. Morello, and K. Scarfone, *Application Container Security Guide*, National Institute of Standards and Technology (NIST), Special Publication 800-190, Sep. 2017. doi: 10.6028/NIST.SP.800-190.
 
 [24] N. Provos and D. Mazières, "A Future-Adaptable Password Scheme," in *Proc. USENIX Annual Technical Conference (FREENIX Track)*, Monterey, CA, USA, Jun. 1999, pp. 81–91. [Online]. Available: https://www.usenix.org/conference/1999-usenix-annual-technical-conference/future-adaptable-password-scheme [Accessed: Dec. 16, 2026].
 
@@ -62,6 +62,22 @@
 
 [31] I. Fette and A. Melnikov, *The WebSocket Protocol*, Internet Engineering Task Force (IETF), RFC 6455, Dec. 2011. [Online]. Available: https://www.rfc-editor.org/rfc/rfc6455 [Accessed: Dec. 16, 2026].
 
-[32] Prisma Data Inc., *Prisma ORM Documentation (v6.19.3)*. [Online]. Available: https://www.prisma.io/docs [Accessed: Dec. 16, 2026].
+[32] B. Amaro, A. Borges, A. Semitela, and A. Completo, "Towards Digital Transformation in SMEs: A Custom Software Solution for Shopfloor–ERP Integration," *Machines*, vol. 13, no. 11, Art. no. 1002, Oct. 2025. doi: 10.3390/machines13111002.
 
-[33] S. Almasi, K. Bahaadinbeigy, H. Ahmadi, S. Sohrabei, and R. Rabiei, "Usability Evaluation of Dashboards: A Systematic Literature Review of Tools," *BioMed Research International*, vol. 2023, Art. no. 9990933, Feb. 2023. doi: 10.1155/2023/9990933.
+[33] A. Goel, D. Varshney, S. Tayal, V. Jain, and V. Tyagi, "BillWise Pro: A Web-Based Solution for Streamlined Billing and Inventory Management in SMEs," *Advances in Economics, Business and Management Research*, pp. 4–15, Nov. 2025. doi: 10.2991/978-94-6463-872-1_2.
+
+[34] A. M. Ferdias, M. Muthohir, and A. A. Aqham, "Design and Development of Web-Based Inventory Management System Using Laravel at SHR Jaya Motor," *Jurnal Ilmiah Sistem Informasi*, vol. 5, no. 3, pp. 105–123, Oct. 2026. doi: 10.51903/m91wgw65.
+
+[35] Odoo S.A., *Odoo Open Source ERP and CRM*. [Online]. Available: https://www.odoo.com/ [Accessed: Dec. 21, 2026].
+
+[36] SAP SE, *SAP Business One*. [Online]. Available: https://www.sap.com/products/erp/business-one.html [Accessed: Dec. 21, 2026].
+
+[37] Tekmetric Inc., *Tekmetric Shop Management Software*. [Online]. Available: https://www.tekmetric.com/ [Accessed: Dec. 21, 2026].
+
+[38] Shopmonkey Inc., *Shopmonkey Auto Repair Shop Management Software*. [Online]. Available: https://www.shopmonkey.io/ [Accessed: Dec. 21, 2026].
+
+[39] Mitchell 1, *Manager SE Auto Shop Management Software*. [Online]. Available: https://mitchell1.com/manager-se/ [Accessed: Dec. 21, 2026].
+
+[40] Prisma Data Inc., *Prisma ORM Documentation (v6.19.3)*. [Online]. Available: https://www.prisma.io/docs [Accessed: Dec. 16, 2026].
+
+[41] S. Almasi, K. Bahaadinbeigy, H. Ahmadi, S. Sohrabei, and R. Rabiei, "Usability Evaluation of Dashboards: A Systematic Literature Review of Tools," *BioMed Research International*, vol. 2023, Art. no. 9990933, Feb. 2023. doi: 10.1155/2023/9990933.

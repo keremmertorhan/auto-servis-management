@@ -25,8 +25,8 @@ Key engineering characteristics:
 
 | Folder / File | Contents |
 |---|---|
-| `docs/` | Engineering design notes (technology stack, FR/NFR, architecture, ERD, test & benchmark plan) |
-| `thesis/` | Full thesis chapters and bibliography (added incrementally alongside code updates) |
+| `thesis/` | Authoritative thesis chapters, bibliography, appendices, and diagrams |
+| `archive/` | Historical pre-thesis design notes superseded by `thesis/` |
 
 ---
 

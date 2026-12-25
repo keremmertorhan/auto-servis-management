@@ -6,7 +6,7 @@ This chapter documents the realization of the AutoServis Pro architecture design
 
 ### 4.1.1 Full-Stack Technology Overview
 
-AutoServis Pro is implemented in TypeScript across both browser presentation views and server-side service logic, compiled on Node.js 24, and backed by PostgreSQL 16. Using a single statically typed language across validation schemas, domain functions, ORM queries, and client components eliminates serialization mismatches between backend responses and frontend state. Table 4.1 summarizes the exact stack and locked versions verified in the project build configuration.
+AutoServis Pro is implemented in TypeScript across both browser presentation views and server-side service logic, compiled on Node.js 24, and backed by PostgreSQL 16. Using a single statically typed language across validation schemas, domain functions, ORM queries, and client components reduces serialization mismatches between backend responses and frontend state. Table 4.1 summarizes the exact stack and locked versions verified in the project build configuration.
 
 Table 4.1: Implemented Technology Stack and Locked Versions
 
@@ -32,15 +32,15 @@ Each dependency in Table 4.1 was selected to minimize operational moving parts f
 Every major technology choice represents a deliberate engineering trade-off aligned with the requirements in Chapter 3:
 
 1. Unified Next.js full-stack deployment versus separate SPA and API repositories: Consolidating frontend pages, the optimistic session proxy guard, and HTTP API handlers into one Next.js deployment eliminates cross-origin resource sharing (CORS) complexity and halves container deployment overhead [16]. The accepted trade-off is coupled frontend and backend release cycles. To preserve long-term modularity, all business rules, authorization guards, and database transactions live inside framework-agnostic TypeScript service modules rather than inside route handlers, allowing the service layer to be extracted into a standalone Node server if independent scaling ever becomes necessary [14].
-2. PostgreSQL 16 versus document-oriented NoSQL storage: As analyzed in Section 2.2.1, strict foreign-key deletion restrictions (`ON DELETE RESTRICT`), multi-table ACID transactions across six tables during invoice issuance, `SELECT ... FOR UPDATE` row locks, fixed-precision `DECIMAL` columns, and conditional partial unique indexes make PostgreSQL 16 far better suited to financial workshop workflows than schema-less document stores [8], [9], [19]. The trade-off accepted is mandatory versioned SQL migrations before schema changes [40].
+2. PostgreSQL 16 versus document-oriented NoSQL storage: As analyzed in Section 2.2.1, restrictive foreign-key deletion rules, multi-table ACID transactions across six tables during invoice issuance, pessimistic row-level locking, fixed-precision decimal columns, and conditional partial unique indexes make PostgreSQL 16 better suited to financial workshop workflows than schema-less document stores [8], [9], [19]. The trade-off accepted is mandatory versioned SQL migrations before schema changes [40].
 3. Stateful database-backed sessions versus stateless JWTs: Storing SHA-256 digests of 256-bit random tokens in PostgreSQL allows immediate access revocation whenever a staff member is deactivated and supports sliding 8-hour shift expiration [25]. The accepted trade-off is one indexed primary-key lookup per authenticated request, which executes in sub-millisecond time on PostgreSQL and avoids the revocation limitations of stateless tokens.
 4. Periodic 5-second background polling versus WebSockets or SSE: For 5 to 20 concurrent workshop screens, polling every 5,000 ms via TanStack Query remains completely stateless behind standard HTTP cookies and proxies, avoiding persistent socket lifecycle management and sticky-session constraints [29], [30], [31]. The accepted trade-off is a deterministic propagation window of up to 5 seconds instead of sub-second push latency, together with a clear upgrade path to SSE if the system scales to multiple branches (Section 3.7).
 
 ## 4.2 Core Backend and Transactional Implementation
 
-### 4.2.1 HTTP Transport Wrapper, CSRF Guard, and Error Mapping
+### 4.2.1 HTTP Transport Wrapper, Trusted-Proxy Gating, and Progressive Login Throttling
 
-To prevent security or error-handling omissions across individual API endpoints, every route handler is wrapped by a shared transport utility. Before invoking route logic on any state-mutating HTTP verb (`POST`, `PUT`, `PATCH`, `DELETE`), the wrapper verifies that any browser-supplied `Origin` header matches the expected `Host` or `X-Forwarded-Host` header [27]. It then executes the handler, attaches a `Server-Timing` header reporting server processing duration in milliseconds, sets `Cache-Control: no-store` so sensitive workshop responses are never cached by intermediaries, and normalizes domain or database errors into structured JSON responses. Listing 4.1 shows the core transport wrapper and origin verification logic.
+To prevent security or error-handling omissions across individual API endpoints, every route handler is wrapped by a shared transport utility. Before invoking route logic on any state-mutating HTTP request, the wrapper verifies that any browser-supplied Origin header matches the expected application host [27]. Crucially, forwarded proxy headers (for client IP resolution and forwarded host validation) are ignored by default and consulted only when trusted-proxy mode is explicitly enabled for deployments running behind a controlled reverse proxy such as Nginx or Caddy. After executing the handler, the wrapper attaches a server timing header reporting processing duration in milliseconds, marks responses as non-cacheable so sensitive workshop data is not retained by intermediaries, and normalizes domain or database errors into structured JSON responses. Listing 4.1 presents the core transport wrapper, trusted-proxy check, cross-origin guard, and client IP resolver directly as implemented.
 
 ```typescript
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -63,27 +63,49 @@ export function route<C>(handler: Handler<C>) {
   };
 }
 
+export function isTrustedProxy(): boolean {
+  const raw = process.env.TRUST_PROXY?.trim().toLowerCase();
+  return raw === '1' || raw === 'true';
+}
+
 function checkOrigin(request: NextRequest) {
   const origin = request.headers.get('origin');
   if (!origin) return;
-  const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host');
+  const host = isTrustedProxy()
+    ? (request.headers.get('x-forwarded-host') ?? request.headers.get('host'))
+    : request.headers.get('host');
   if (new URL(origin).host !== host) {
     throw new ForbiddenError('Cross-origin request rejected');
   }
 }
+
+export function clientIp(request: NextRequest): string {
+  if (!isTrustedProxy()) return 'local';
+  const realIp = request.headers.get('x-real-ip')?.trim();
+  if (realIp) return realIp;
+  const forwarded = request.headers.get('x-forwarded-for');
+  if (forwarded) {
+    const parts = forwarded.split(',').map(part => part.trim()).filter(Boolean);
+    const rightmost = parts[parts.length - 1];
+    if (rightmost) return rightmost;
+  }
+  return 'local';
+}
 ```
 
-Listing 4.1: Request Transport Wrapper and Cross-Origin Verification
+Listing 4.1: Request Transport Wrapper, Trusted-Proxy Gating, and Client IP Resolution
 
 *Source: Own elaboration.*
 
-Centralizing error translation inside `toErrorResponse` guarantees OWASP A10:2025 compliance [22]: known domain errors return exact status codes (`401`, `403`, `404`, `409`, `422`, `429`), Prisma unique-constraint violations (`P2002`) map cleanly to HTTP `409 Conflict`, and unexpected runtime exceptions log internally while returning a generic HTTP `500` payload without leaking stack traces or SQL structure. A companion IP-resolution helper inspects `X-Forwarded-For` and `X-Real-IP` headers (defaulting to a local token for direct loopback connections) so login throttling keys failed attempts by both normalized username and client IP address.
+Centralizing error translation inside the transport layer aligns with OWASP A10:2025 error-handling guidance [22]: known domain errors map to exact HTTP status codes (400, 401, 403, 404, 409, and 429), database unique-constraint violations map cleanly to HTTP 409 Conflict, rate-limit errors include a standard Retry-After header specifying remaining cooldown seconds, and unexpected exceptions log internally while returning a generic HTTP 500 payload without exposing stack traces or SQL structure.
+
+As shown in Listing 4.1, gating proxy header trust prevents two concrete attacks on authentication and CSRF controls. When trusted-proxy mode is disabled (the default for direct local deployments), untrusted clients cannot rotate forwarded IP headers to bypass login throttling or inject a forged forwarded host to evade cross-origin verification. When trusted-proxy mode is enabled behind a single reverse proxy, selecting either the proxy-supplied real IP or the rightmost proxy-appended entry in the forwarding chain prevents attackers from spoofing leading addresses. To balance brute-force protection against shared-bucket lockout when no proxy is present, the authentication service tracks failures per normalized username and resolved IP using progressive exponential backoff rather than an immediate 15-minute lockout: after five consecutive failed logins, a 15-second cooldown takes effect and doubles on each subsequent failure (30 s, 60 s, 120 s, 240 s, 480 s) up to a 15-minute cap, resetting upon a successful login or after 15 minutes of inactivity.
 
 ### 4.2.2 Optimistic Concurrency Control and Atomic Invoicing
 
-Standard service-job mutations (status transitions, technician reassignment, and adding or removing line items) enforce optimistic concurrency through a conditional SQL update matching both `id` and the client's loaded `version`, incrementing `version` atomically inside a Prisma transaction. If zero rows match, the service aborts the transaction and raises `ConflictError` (`409 VERSION_CONFLICT`).
+Standard service-job mutations (status transitions, technician reassignment, and adding or removing line items) enforce optimistic concurrency through a conditional SQL update matching both the job identifier and the client's loaded version, incrementing the version atomically inside a database transaction. If zero rows match, the service aborts the transaction and raises a conflict error mapped to HTTP 409 Conflict.
 
-Invoice issuance requires stronger coordination because it bridges operational job editing and immutable financial accounting. Listing 4.2 presents the core atomic transaction that locks the job row, verifies location ownership, checks both `COMPLETED` state and optimistic `version` equality, reserves a gap-free yearly invoice number under a second row lock, snapshots all billing lines, transitions the job to `INVOICED`, and records both status history and audit logs in a single commit.
+Invoice issuance requires stronger coordination because it bridges operational job editing and immutable financial accounting. Listing 4.2 presents the core atomic transaction that locks the job row, verifies location ownership, checks both Completed state and optimistic version equality, reserves a gap-free yearly invoice number under a second row lock, snapshots all billing lines, transitions the job to Invoiced, and records both status history and audit logs in a single commit.
 
 ```typescript
 export async function issueInvoice(actor: Actor, jobId: string, input: unknown) {
@@ -144,11 +166,11 @@ Listing 4.2: Atomic Invoice Issuance with Row Locking and Version Verification
 
 *Source: Own elaboration.*
 
-Listing 4.2 illustrates how parameterized tagged-template SQL (`$queryRaw`) enables PostgreSQL's `FOR UPDATE` locking without introducing SQL injection risk [19], [40]. Passing `version` into `issueInvoice` closes a subtle operational race: if a technician edits line items and re-completes a job while an administrator is reviewing an older browser snapshot, `row.version !== version` fails cleanly before any invoice number is reserved, forcing the administrator to inspect the updated total prior to issuing the bill. Voiding an unpaid invoice follows the inverse atomic pattern, updating the invoice status to `VOID`, recording the mandatory reason in the audit log, returning the service job to `COMPLETED`, and incrementing `version` while preserving the voided invoice row permanently.
+Listing 4.2 illustrates how parameterized tagged-template SQL enables PostgreSQL row-level locking without introducing SQL injection risk [19], [40]. Passing the expected job version into invoice issuance closes a subtle operational race: if a technician edits line items and re-completes a job while an administrator is reviewing an older browser snapshot, the version check fails before any invoice number is reserved, forcing the administrator to inspect the updated total prior to issuing the bill. Voiding an unpaid invoice follows the inverse atomic pattern, updating the invoice status to Void, recording the mandatory reason in the audit log, returning the service job to Completed, and incrementing the job version while preserving the voided invoice row permanently.
 
 ### 4.2.3 Fixed-Precision Financial Arithmetic and Workshop Time Zone
 
-All monetary calculations avoid JavaScript IEEE-754 binary floating-point numbers (where expressions such as `0.1 + 0.2` introduce representation error). Instead, pure domain helpers compute line totals, subtotals, 20% VAT (`DEFAULT_TAX_RATE = 0.20`), and grand totals using arbitrary-precision `Prisma.Decimal` instances with commercial half-up rounding (`ROUND_HALF_UP`) to two decimal places, matching PostgreSQL's `DECIMAL(10,2)` and `DECIMAL(12,2)` columns exactly. Listing 4.3 shows the core totals calculation routine.
+All monetary calculations avoid JavaScript IEEE-754 binary floating-point numbers (where decimal fractions introduce binary representation error). Instead, pure domain helpers compute line totals, subtotals, default 20% VAT, and grand totals using arbitrary-precision decimal arithmetic with commercial half-up rounding to two decimal places, matching PostgreSQL's fixed-precision decimal columns exactly. Listing 4.3 shows the core totals calculation routine.
 
 ```typescript
 export const DEFAULT_TAX_RATE = new Decimal('0.20');
@@ -181,21 +203,21 @@ Listing 4.3: Exact Decimal Financial Calculation Helper
 
 *Source: Own elaboration.*
 
-A subtle operational bug arises when containerized applications evaluate daily or monthly accounting boundaries using server system time. Docker Linux images run in UTC by default; at 01:30 local time in Türkiye (`Europe/Istanbul`, UTC+3), UTC is still 22:30 of the previous calendar day, causing jobs completed after midnight or invoices issued on January 1st at 00:15 local time to be attributed to the previous day, month, or year. To prevent calendar drift without adding external date dependencies, a dedicated time-zone module uses the standard ECMAScript `Intl.DateTimeFormat` API configured via `WORKSHOP_TIMEZONE` (defaulting to `Europe/Istanbul`) to resolve local calendar parts and convert local midnight boundaries (`00:00:00`) into exact UTC `Date` instants for PostgreSQL timestamp comparisons and `INV-YYYY-NNNNNN` year prefixes.
+A subtle operational bug arises when containerized applications evaluate daily or monthly accounting boundaries using server system time. Docker Linux images run in UTC by default; at 01:30 local time in Türkiye (Istanbul, UTC+3), UTC is still 22:30 of the previous calendar day, causing jobs completed after midnight or invoices issued on January 1st at 00:15 local time to be attributed to the previous day, month, or year. To prevent calendar drift without adding external date dependencies, a dedicated time-zone helper uses the standard ECMAScript internationalization date-formatting API configured via the workshop time-zone environment setting (defaulting to Istanbul time) to resolve local calendar dates and convert local midnight boundaries into exact UTC instants for PostgreSQL timestamp comparisons and yearly invoice prefixes.
 
 ### 4.2.4 Six-Month Operational Reporting and Administrator CSV Export
 
-The dashboard and reporting service aggregates operational metrics across the workshop's local calendar boundaries. In addition to active job counts, current-day completions, status distribution, and current-month revenue and unpaid balances, the service computes a chronological six-month summary bucketed by local month (`YYYY-MM`). Role-based data isolation is enforced at the query and serialization layer: while all authenticated staff receive completed job counts per month, invoice counts, invoiced revenue, and paid revenue are queried and populated only when the authenticated actor holds the `report:revenue` permission; for receptionists and technicians, financial fields remain `null` and no invoice revenue query executes.
+The dashboard and reporting service aggregates operational metrics across the workshop's local calendar boundaries. In addition to active job counts, current-day completions, status distribution, and current-month revenue and unpaid balances, the service computes a chronological six-month summary bucketed by local calendar month. Role-based data isolation is enforced at the query and serialization layer: while all authenticated staff receive completed job counts per month, invoice counts, invoiced revenue, and paid revenue are queried and populated only when the authenticated actor holds the revenue-reporting permission; for receptionists and technicians, financial fields remain null and no invoice revenue query executes.
 
-For workshop owners needing offline bookkeeping or spreadsheet review, an administrator-only reporting endpoint (`/api/reports/monthly?format=csv`) generates a UTF-8 CSV download (`monthly-summary.csv`) containing columns `month`, `completed_jobs`, `invoiced_jobs`, `invoiced_revenue_try`, and `paid_revenue_try`. Every CSV export enforces `report:revenue` authorization server-side (returning HTTP `403` to receptionists and technicians) and writes a `report.export` entry into `audit_logs`.
+For workshop owners needing offline bookkeeping or spreadsheet review, an administrator-only monthly reporting endpoint generates a UTF-8 CSV download summarizing monthly completed jobs, invoiced jobs, invoiced revenue in TRY, and paid revenue in TRY. Every CSV export enforces revenue-reporting authorization server-side (returning HTTP 403 to receptionists and technicians) and records an export event in the audit log.
 
 ## 4.3 Frontend State Synchronization and User Interface Workflows
 
 ### 4.3.1 Client-Side Query Caching and Background Polling
 
-Browser communication flows through a thin typed `fetch` wrapper configured with `credentials: 'same-origin'` so `HttpOnly` session cookies attach automatically without exposing tokens to JavaScript. Any HTTP `401` response triggers a clean redirect back to the login view, while structured error payloads hydrate an `ApiError` class preserving HTTP status and machine-readable error codes (`VERSION_CONFLICT`, `INVALID_STATE`, `ALREADY_INVOICED`).
+Browser communication flows through a thin typed HTTP client configured for same-origin credentials so HttpOnly session cookies attach automatically without exposing tokens to client scripts. Any HTTP 401 response triggers a redirect back to the login view, while structured error payloads populate a typed client error preserving the HTTP status and machine-readable conflict code.
 
-To fulfill NFR-03 (bounded near-real-time synchronization within 5 seconds across active and inactive workstation screens), operational views use TanStack Query configured with `refetchInterval: 5000` and `refetchIntervalInBackground: true` [29]. Enabling background refetching ensures that a secondary workshop monitor or inactive browser tab continues refreshing the service queue without requiring manual focus or page reload. When a staff member executes a local mutation (such as advancing a job to `IN_PROGRESS` or adding a spare part), the mutation callback immediately invalidates affected query keys (`jobs`, `job`, `dashboard`, `invoices`) for sub-second feedback on the originating workstation. If a stale mutation returns HTTP `409 VERSION_CONFLICT`, the detail view displays an explicit conflict banner and automatically refetches the latest server version so the user can review intervening edits safely. All currency values render using the `tr-TR` locale prefixed with `₺` and two fractional digits.
+To fulfill NFR-03 (bounded near-real-time synchronization within 5 seconds across active and inactive workstation screens), operational views configure TanStack Query to poll every 5 seconds and keep polling active even while a browser tab is in the background [29]. Enabling background refetching keeps a secondary workshop monitor or inactive browser tab synchronized without requiring manual focus or page reload. When a staff member executes a local mutation (such as advancing a job to In Progress or adding a spare part), the mutation callback immediately invalidates affected job, dashboard, and invoice query caches for prompt feedback on the originating workstation. If a stale mutation returns HTTP 409 Conflict, the detail view displays an explicit conflict banner and automatically refetches the latest server version so the user can review intervening edits before retrying. All monetary values render in Turkish Lira with two fractional digits following Turkish locale formatting.
 
 ### 4.3.2 Implemented User Interface Modules
 
@@ -207,7 +229,7 @@ Figure 4.1: Authentication Screen for Staff Login
 
 *Source: Own elaboration (captured from running AutoServis Pro instance).*
 
-Upon authentication, users land on the operational dashboard shown in Figure 4.2. Administrators see active job counters, current-day completions, current-month invoiced revenue and unpaid invoice totals in TRY, job status distribution, a six-month service and revenue trend chart with an Export CSV action, and recently updated service jobs. When a technician logs in, financial summary cards, monthly revenue bars, and the CSV export control are omitted and the backend redacts financial fields completely.
+Upon authentication, users land on the operational dashboard shown in Figure 4.2. Administrators see active job counters, current-day completions, current-month invoiced revenue and unpaid invoice totals in TRY, job status distribution, a six-month service and revenue trend chart with an Export CSV action, and recently updated service jobs. When a technician logs in, financial summary cards, monthly revenue bars, and the CSV export control are omitted from the interface and the backend omits financial fields from the response.
 
 ![Operational Dashboard with Six-Month Summary and CSV Export](figures/fig-4-2-dashboard.png)
 
@@ -231,7 +253,7 @@ Figure 4.4: Service Job Detail Screen Showing State Controls, Line Items, and St
 
 *Source: Own elaboration (captured from running AutoServis Pro instance).*
 
-Once an administrator issues an internal invoice for a completed job, the invoice detail view displays the sequential `INV-YYYY-NNNNNN` number, snapshotted customer and vehicle identity, itemized quantities and prices, 20% VAT calculation, payment/void actions, and a print-optimized layout via a dedicated print stylesheet. Figure 4.5 presents the issued internal workshop invoice view.
+Once an administrator issues an internal invoice for a completed job, the invoice detail view displays the sequential invoice number, snapshotted customer and vehicle identity, itemized quantities and prices, 20% VAT calculation, payment and void actions, and a print-optimized layout via a dedicated print stylesheet. Figure 4.5 presents the issued internal workshop invoice view.
 
 ![Issued Internal Workshop Invoice and Print View](figures/fig-4-5-invoice.png)
 
@@ -247,13 +269,13 @@ Figure 4.6: Chronological Audit Log Recording Actor Identity, Action, Entity, an
 
 *Source: Own elaboration (captured from running AutoServis Pro instance).*
 
-Together, Figures 4.1 through 4.6 demonstrate that every functional requirement in Table 3.1 (from intake and catalogue pricing to atomic billing, six-month reporting, and auditability) is exposed through a consistent, responsive web interface tailored to workshop staff roles.
+Together, Figures 4.1 through 4.6 illustrate how the functional workflows specified in Table 3.1 (from intake and catalogue pricing to atomic billing, six-month reporting, and auditability) are exposed through a consistent web interface tailored to workshop staff roles.
 
 ## 4.4 Containerized Deployment: Demonstration Setup versus Production Hardening
 
-To satisfy portability and single-command reproducibility (NFR-09), AutoServis Pro is packaged with a multi-stage Dockerfile based on `node:24-bookworm-slim` and a Docker Compose orchestration file pairing the Next.js production container with `postgres:16-alpine` [17]. The build stage installs exact locked dependencies using `npm ci`, generates the Prisma client, and compiles the production Next.js bundle; the runtime stage copies the compiled artifacts and executes `prisma migrate deploy`, an idempotent seed script, and `npm start` once PostgreSQL passes its `pg_isready` health check.
+To satisfy portability and single-command reproducibility (NFR-09), AutoServis Pro is packaged with a multi-stage Dockerfile based on Debian Slim Node.js 24 and a Docker Compose orchestration file pairing the Next.js production container with PostgreSQL 16 Alpine [17]. The build stage installs exact locked dependencies from the lockfile, generates the Prisma client, and compiles the production application bundle; the runtime stage copies the compiled artifacts and executes database migrations, an idempotent demonstration seed script, and the production server once PostgreSQL passes its readiness check.
 
-In accordance with OWASP A02:2025 (Security Misconfiguration) and the container hardening guidelines in NIST SP 800-190 [22], [23], it is critical to distinguish clearly between a locally deployable demonstration image and a hardened production deployment. The repository's default Docker Compose configuration is intentionally tuned so an evaluator or supervisor can launch and explore all three roles immediately on `http://localhost:3000` without TLS certificates or manual database setup: it runs the idempotent demo seed script on startup (creating documented demonstration accounts with known passwords), sets `INSECURE_COOKIES=1` so `HttpOnly` session cookies work over plain HTTP on loopback, and maps PostgreSQL port `5432` onto the host so local automated tests and benchmarks can connect directly to the isolated `autoservis_test` database.
+In accordance with OWASP A02:2025 (Security Misconfiguration) and the container hardening guidelines in NIST SP 800-190 [22], [23], it is important to distinguish clearly between a locally deployable demonstration image and a hardened production deployment. The repository's default Docker Compose configuration is intentionally tuned so an evaluator or supervisor can launch and explore all three roles immediately over local loopback HTTP without TLS certificates or manual database setup: it runs the idempotent demo seed script on startup (creating documented demonstration accounts with known passwords), allows session cookies over plain HTTP on loopback, keeps proxy header trust disabled so untrusted forwarded headers are ignored on direct local connections, and maps the PostgreSQL port onto the host so local automated tests and benchmarks can connect directly to the isolated test database.
 
 Deploying AutoServis Pro for live commercial workshop operation requires applying the production hardening controls summarized in Table 4.2.
 
@@ -266,8 +288,8 @@ Table 4.2: Comparison of Local Demonstration Defaults and Production Hardening C
 | Database network exposure | PostgreSQL port `5432` published on host for local test and benchmark execution | Remove host port mapping so PostgreSQL is reachable only on an internal private Docker network |
 | Database authentication and secrets | Default `autoservis` credentials defined in Compose file | Supply high-entropy credentials via environment secrets outside version control |
 | Backup and recovery | Local Docker named volume (`db-data`) | Schedule automated encrypted `pg_dump` backups to off-host storage and test periodic restore drills |
-| Reverse-proxy IP forwarding | Direct loopback connections (`local` fallback for login throttling) | Configure trusted proxy `X-Forwarded-For` header sanitization so per-IP login throttling cannot be spoofed |
+| Reverse-proxy header trust | `TRUST_PROXY=0` (forwarded headers ignored; progressive backoff protects shared local bucket) | Deploy behind trusted reverse proxy (Nginx or Caddy), set `TRUST_PROXY=1`, and configure proxy to set `X-Real-IP` or append the real client IP to `X-Forwarded-For` |
 
 *Source: Own elaboration based on [17], [22], [23], [26].*
 
-Explicitly documenting the boundary in Table 4.2 ensures that evaluators can reproduce the full containerized system in seconds while preventing demonstration conveniences from ever being mistaken for production security defaults. Chapter 5 evaluates the implemented system quantitatively through automated testing, live HTTP verification, concurrent load benchmarking, and a pilot usability study.
+Documenting the boundary in Table 4.2 supports rapid local evaluation while making the separation between demonstration conveniences and mandatory production hardening explicit. Chapter 5 evaluates the implemented system quantitatively through automated testing, live HTTP verification, concurrent load benchmarking, and a pilot usability study.

@@ -1,0 +1,7 @@
+participant_id,session_date,location,profile,consent,t1_intake_s,t2_repair_s,t3_billing_s,t4_history_s,q1,q2,q3,q4,q5,q6,q7,q8,q9,q10,sus_score,observation
+P1,2026-12-11,WSB Merito University in Wroclaw,University student,Verbal informed consent (voluntary),74,37,44,24,4,2,5,1,4,2,5,2,4,1,85.0,Found the interface comfortable to use
+P2,2026-12-11,WSB Merito University in Wroclaw,University student,Verbal informed consent (voluntary),70,55,32,21,5,1,5,1,5,1,5,1,4,1,97.5,Reported controls were clear and accessible
+P3,2026-12-11,WSB Merito University in Wroclaw,University student,Verbal informed consent (voluntary),65,63,50,30,4,1,5,1,4,1,5,1,5,2,92.5,Liked the interface layout and functionality
+P4,2026-12-11,WSB Merito University in Wroclaw,University student,Verbal informed consent (voluntary),90,53,27,28,4,1,5,2,5,2,4,2,4,2,82.5,Experienced no workflow issues; felt responsive
+P5,2026-12-11,WSB Merito University in Wroclaw,University student,Verbal informed consent (voluntary),80,46,31,18,5,1,5,1,4,2,5,2,5,1,92.5,Spent approximately 7 s locating Sign Out to switch roles
+P6,2026-12-11,WSB Merito University in Wroclaw,University student,Verbal informed consent (voluntary),77,39,30,15,5,2,5,2,5,1,5,2,5,1,92.5,Did not notice parts catalogue dropdown immediately

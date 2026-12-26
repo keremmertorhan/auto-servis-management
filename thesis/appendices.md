@@ -32,8 +32,8 @@ npm run smoke
 
 ### A.2 Running Automated Tests and the Concurrent HTTP Benchmark
 
-1. Copy `.env.test.example` to `.env.test` pointing `DATABASE_URL` to the isolated `autoservis_test` database created automatically by the Docker database initialization script.
-2. Execute static checks and all 50 automated Vitest unit, integration, concurrency, security, and HTTP tests:
+1. Copy the test environment template file to a local test configuration pointing the database URL to the isolated test database created automatically by the Docker database initialization script.
+2. Execute static checks and all 55 automated Vitest unit, integration, concurrency, security, and HTTP tests:
 
 ```bash
 npm run typecheck
@@ -81,3 +81,20 @@ Table B.1: Standardized Ten-Item System Usability Scale (SUS) Questionnaire
 *Source: Adapted from Brooke [12].*
 
 Each participant's composite SUS score (0 to 100) was calculated using Brooke's standard formula [12]: sum the ten polarity-adjusted item contributions (each ranging from 0 to 4) and multiply the sum by 2.5.
+
+### B.3 Anonymized Raw Questionnaire Responses
+
+All six pilot usability sessions were conducted in person on 11 December 2026 at WSB Merito University in Wrocław using a desktop browser connected to the local application instance. Participation was voluntary, and each participant provided verbal informed consent prior to starting for their anonymized task timings, Likert responses, and observational notes to be recorded and reported without personally identifiable information. Table B.2 presents the complete anonymized raw questionnaire ratings and task durations; the same dataset is also stored in machine-readable CSV format inside the thesis data folder of the repository.
+
+Table B.2: Anonymized Raw Pilot Study Timings and SUS Item Ratings (n = 6, 11 December 2026)
+
+| ID | Profile | T1 (s) | T2 (s) | T3 (s) | T4 (s) | Q1 | Q2 | Q3 | Q4 | Q5 | Q6 | Q7 | Q8 | Q9 | Q10 | SUS |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| P1 | University student | 74 | 37 | 44 | 24 | 4 | 2 | 5 | 1 | 4 | 2 | 5 | 2 | 4 | 1 | 85.0 |
+| P2 | University student | 70 | 55 | 32 | 21 | 5 | 1 | 5 | 1 | 5 | 1 | 5 | 1 | 4 | 1 | 97.5 |
+| P3 | University student | 65 | 63 | 50 | 30 | 4 | 1 | 5 | 1 | 4 | 1 | 5 | 1 | 5 | 2 | 92.5 |
+| P4 | University student | 90 | 53 | 27 | 28 | 4 | 1 | 5 | 2 | 5 | 2 | 4 | 2 | 4 | 2 | 82.5 |
+| P5 | University student | 80 | 46 | 31 | 18 | 5 | 1 | 5 | 1 | 4 | 2 | 5 | 2 | 5 | 1 | 92.5 |
+| P6 | University student | 77 | 39 | 30 | 15 | 5 | 2 | 5 | 2 | 5 | 1 | 5 | 2 | 5 | 1 | 92.5 |
+
+*Source: Own elaboration based on anonymized pilot study responses collected on 11 December 2026.*

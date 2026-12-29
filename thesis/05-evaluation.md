@@ -105,7 +105,7 @@ Three test scenarios in Table 5.3 address the highest-risk operational failure m
 
 ### 5.2.3 Live Containerized HTTP Smoke Verification
 
-To validate end-to-end transport behavior over real TCP connections against the built Docker Compose stack, a reproducible live smoke script executes seven sequential HTTP checks against the running container. Table 5.4 reports the endpoints verified and the exact responses observed.
+To validate end-to-end transport behavior over real TCP connections against the built Docker Compose stack (with trusted-proxy mode disabled for direct loopback access), a reproducible live smoke script executed seven sequential HTTP checks on 29 December 2026 against the current application codebase (code revision 60e52a2, verified at commit b1abaa1). Table 5.4 reports the endpoints verified and the exact responses observed.
 
 Table 5.4: Live HTTP Smoke Verification Checks Against Running Docker Container
 
@@ -116,10 +116,10 @@ Table 5.4: Live HTTP Smoke Verification Checks Against Running Docker Container
 | 3 | Cross-origin CSRF protection | `POST /api/auth/login` with mismatched `Origin` returned HTTP 403 |
 | 4 | Admin login, cookies, dashboard, CSV | `HttpOnly` and `SameSite=Lax` flags present; 6-month dashboard and CSV returned HTTP 200 |
 | 5 | Technician RBAC over live HTTP | `/api/invoices` and CSV export returned HTTP 403; dashboard `finance` was `null` |
-| 6 | Cross-client API status readback | Status change committed by admin read back by second client session in 43.6 ms |
+| 6 | Cross-client API status readback | Status change committed by admin read back by second client session in 37.9 ms |
 | 7 | Logout session invalidation | `POST /api/auth/logout` returned HTTP 200 and invalidated server sessions |
 
-*Source: Own elaboration.*
+*Source: Own elaboration (executed on 29 December 2026 against commit b1abaa1 / code revision 60e52a2).*
 
 All seven live smoke checks returned their expected HTTP responses, confirming that the production container image, migration startup, cookie flags, CSRF guard, RBAC enforcement, and cross-session readback operate consistently outside the Vitest harness.
 
@@ -127,7 +127,7 @@ All seven live smoke checks returned their expected HTTP responses, confirming t
 
 ### 5.3.1 Benchmark Workload Design
 
-Direct single-threaded service benchmarks with small sample sizes understate operational latency because they omit HTTP routing, cookie authentication, session lookups, JSON serialization, and concurrent background traffic. To measure end-to-end request behavior on the hardware described in Table 5.1, an automated HTTP benchmark executed against a compiled production Next.js server backed by the isolated test database populated with a five-year synthetic workshop dataset: 1,000 customers, 2,500 vehicles, 25,000 service jobs, and 67,000 line items (with PostgreSQL table statistics updated prior to timing).
+Direct single-threaded service benchmarks with small sample sizes understate operational latency because they omit HTTP routing, cookie authentication, session lookups, JSON serialization, and concurrent background traffic. To measure end-to-end request behavior on the hardware described in Table 5.1, an automated HTTP benchmark was executed on 29 December 2026 against the current trusted-proxy codebase (code revision 60e52a2, verified at commit b1abaa1) using a compiled production Next.js server backed by the isolated test database populated with a five-year synthetic workshop dataset: 1,000 customers, 2,500 vehicles, 25,000 service jobs, and 67,000 line items (with PostgreSQL table statistics updated prior to timing).
 
 Throughout the foreground benchmark, 16 distinct authenticated workshop staff sessions (2 administrators, 4 receptionists, and 10 technicians, assigned distinct simulated client addresses with trusted-proxy mode enabled for the benchmark server) continuously polled mixed operational endpoints (job queue, dashboard, and completed jobs) every 5,000 ms on staggered offsets, producing approximately 3.2 background read requests per second. Concurrently, 4 authenticated foreground workers executed 200 full HTTP iterations per workload (including reading the complete response body) so that p50, p95, p99, and maximum latencies remain statistically distinct, with p99 corresponding to the 198th of 200 samples rather than collapsing to the single maximum.
 
@@ -135,19 +135,19 @@ Throughout the foreground benchmark, 16 distinct authenticated workshop staff se
 
 Table 5.5 presents the measured latency distributions, request throughput, error counts, and NFR acceptance targets across all six foreground workloads and the concurrent 16-client background polling stream.
 
-Table 5.5: End-to-End Concurrent HTTP Benchmark Results (25,000 Jobs, 16 Polling Clients, 200 Runs)
+Table 5.5: Concurrent HTTP Benchmark Results (25,000 Jobs, 16 Polling Clients, 200 Runs)
 
 | HTTP Workload | Runs | Errors | Target p95 | Min (ms) | Mean (ms) | p50 (ms) | p95 (ms) | p99 (ms) | Max (ms) | Req/s |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `GET /api/jobs?status=IN_PROGRESS` (25k rows) | 200 | 0 | <= 500 ms | 27.34 | 50.71 | 50.89 | 74.22 | 80.74 | 89.97 | 77.7 |
-| `GET /api/jobs?search=06 B` (25k rows) | 200 | 0 | <= 500 ms | 74.96 | 86.10 | 84.38 | 95.73 | 130.26 | 132.80 | 46.1 |
-| `GET /api/vehicles/:id` (30 jobs / 25k total) | 200 | 0 | <= 250 ms | 15.77 | 34.96 | 34.64 | 49.39 | 54.79 | 57.16 | 113.9 |
-| `POST /api/jobs/:id/invoice` (25 lines, ACID) | 200 | 0 | <= 1,000 ms | 43.23 | 120.17 | 120.87 | 170.89 | 203.82 | 232.94 | 32.9 |
-| `GET /api/customers?search=Customer 042` (`pg_trgm`) | 200 | 0 | <= 250 ms | 13.78 | 22.95 | 19.47 | 41.23 | 47.38 | 52.11 | 173.5 |
-| `GET /api/dashboard` (admin + 6-month history) | 200 | 0 | <= 500 ms | 31.57 | 67.24 | 69.26 | 98.08 | 107.36 | 119.27 | 59.2 |
-| Background 16 polling clients (mixed 5 s cadence) | 110 | 0 | <= 500 ms | 20.25 | 91.76 | 47.82 | 207.50 | 1,214.03 | 1,267.52 | 3.2 |
+| `GET /api/jobs?status=IN_PROGRESS` (25k rows) | 200 | 0 | <= 500 ms | 15.27 | 18.75 | 18.43 | 22.12 | 25.23 | 32.22 | 211.1 |
+| `GET /api/jobs?search=06 B` (25k rows) | 200 | 0 | <= 500 ms | 60.48 | 65.85 | 64.40 | 74.23 | 84.63 | 99.20 | 59.9 |
+| `GET /api/vehicles/:id` (30 jobs / 25k total) | 200 | 0 | <= 250 ms | 8.40 | 11.13 | 10.60 | 15.80 | 17.91 | 23.05 | 357.9 |
+| `POST /api/jobs/:id/invoice` (25 lines, ACID) | 200 | 0 | <= 1,000 ms | 26.46 | 39.89 | 39.01 | 49.27 | 69.02 | 84.15 | 99.5 |
+| `GET /api/customers?search=Customer 042` (`pg_trgm`) | 200 | 0 | <= 250 ms | 6.23 | 8.19 | 7.91 | 10.12 | 17.41 | 18.07 | 485.9 |
+| `GET /api/dashboard` (admin + 6-month history) | 200 | 0 | <= 500 ms | 15.53 | 22.78 | 21.76 | 30.49 | 33.12 | 41.07 | 174.8 |
+| Background 16 polling clients (mixed 5 s cadence) | 71 | 0 | <= 500 ms | 9.86 | 48.77 | 25.04 | 43.43 | 875.16 | 875.16 | 3.2 |
 
-*Source: Own elaboration (measured on the Table 5.1 environment against PostgreSQL 16 and Next.js 16.2.9).*
+*Source: Own elaboration (measured on 29 December 2026 on the Table 5.1 environment at commit b1abaa1 / code revision 60e52a2).*
 
 Figure 5.1 visualizes the foreground p95 latencies from Table 5.5 against each workload's quantitative target on the 25,000-job dataset.
 
@@ -156,7 +156,7 @@ xychart-beta
     title "Foreground HTTP p95 Latency vs. Acceptance Target (ms, 25,000 Jobs)"
     x-axis ["Jobs Filter", "Plate Search", "Veh History", "Invoice 25L", "Cust Search", "Dashboard"]
     y-axis "Latency (ms)" 0 --> 1050
-    bar [74.22, 95.73, 49.39, 170.89, 41.23, 98.08]
+    bar [22.12, 74.23, 15.80, 49.27, 10.12, 30.49]
     line [500, 500, 250, 1000, 250, 500]
 ```
 
@@ -164,21 +164,21 @@ Figure 5.1: Foreground HTTP p95 Latency Compared to Per-Endpoint NFR Targets
 
 *Source: Own elaboration based on benchmark data in Table 5.5.*
 
-Across all six foreground workloads, zero HTTP or database errors occurred and measured p95 latencies remained between 41.23 ms and 170.89 ms (roughly five to six times below the self-defined NFR-01 and NFR-02 thresholds): trigram-indexed customer substring search recorded a p95 of 41.23 ms at 173.5 req/s, 30-job vehicle history retrieval over 25,000 rows recorded 49.39 ms at 113.9 req/s, administrator dashboard aggregation with six-month summaries recorded 98.08 ms, and 25-line-item ACID invoicing with dual locking and version checks completed at a p95 of 170.89 ms (32.9 invoices/s).
+Across all six foreground workloads, zero HTTP or database errors occurred and measured p95 latencies remained between 10.12 ms and 74.23 ms (between 6.7x and 24.7x below the self-defined NFR-01 and NFR-02 thresholds): trigram-indexed customer substring search recorded a p95 of 10.12 ms at 485.9 req/s, 30-job vehicle history retrieval over 25,000 rows recorded 15.80 ms at 357.9 req/s, administrator dashboard aggregation with six-month summaries recorded 30.49 ms, and 25-line-item ACID invoicing with dual locking and version checks completed at a p95 of 49.27 ms (99.5 invoices/s).
 
-Equally informative is the tail-latency behavior observed on the 16 concurrent background polling clients in Table 5.5. While median background polling latency remained low (47.82 ms) and p95 (207.50 ms) stayed below 500 ms, the 99th percentile rose to 1,214.03 ms (maximum 1,267.52 ms). That transient tail spike coincided with the 4 foreground workers executing 200 back-to-back 25-line-item invoicing transactions at 32.9 writes/s, saturating PostgreSQL row locks on the yearly invoice counter and queuing concurrent reads behind the default single-node connection pool. Although a single small workshop will not issue 33 invoices per second in practice, this observation directly supports the Section 3.7 scalability analysis: under sustained multi-branch write bursts, separating reporting reads onto a read replica and adding PgBouncer connection pooling would be necessary to prevent read-tail queuing.
+Equally informative is the tail-latency behavior observed on the 16 concurrent background polling clients in Table 5.5. Across the 71 background polling requests issued during the run, median latency remained low (25.04 ms) and p95 (43.43 ms) stayed well below 500 ms, while the single worst tail sample (at which p99 coincides with the maximum over 71 samples) spiked to 875.16 ms. That transient tail spike coincided with the 4 foreground workers executing 200 back-to-back 25-line-item invoicing transactions at 99.5 writes/s, saturating PostgreSQL row locks on the yearly invoice counter and queuing concurrent reads behind the default single-node connection pool. Although a single small workshop will not issue nearly 100 invoices per second in practice, this observation directly supports the Section 3.7 scalability analysis: under sustained multi-branch write bursts, separating reporting reads onto a read replica and adding PgBouncer connection pooling would be necessary to prevent read-tail queuing.
 
 ### 5.3.3 Near-Real-Time Status Propagation Analysis (NFR-03)
 
 For a periodic polling architecture configured with a 5,000 ms refresh interval and background-tab refetching enabled [29], the visibility latency observed by a second workstation follows directly from the design: it equals the remaining phase offset until that client's next scheduled poll (between 0 and 5,000 ms) plus the combined write-and-read HTTP request latency. Consequently, the five staggered propagation trials executed during the 25,000-job benchmark (using scheduled observer phase offsets of 500 ms, 1,500 ms, 2,500 ms, 3,500 ms, and 4,500 ms under 16-client background load) are not an independent experimental discovery of the 5-second ceiling; rather, they verify that server-and-transport overhead stays small relative to the configured polling interval.
 
-The observed end-to-end visibility durations were 612.3 ms, 1,578.5 ms, 2,586.2 ms, 3,575.9 ms, and 4,583.0 ms. Subtracting each trial's scheduled phase offset isolates a request-and-readback overhead of 75.9 ms to 112.3 ms under concurrent load (consistent with the 43.6 ms uncontested readback recorded in Table 5.4). Because this overhead remains near 0.1 seconds, cross-client visibility remains governed predictably by the 5-second polling cadence across both focused and inactive browser tabs.
+The observed end-to-end visibility durations were 553.3 ms, 1,542.9 ms, 2,537.2 ms, 3,538.3 ms, and 4,552.8 ms. Subtracting each trial's scheduled phase offset isolates a request-and-readback overhead of 37.2 ms to 53.3 ms under concurrent load (closely matching the 37.9 ms uncontested readback recorded in Table 5.4). Because this overhead remains near 0.05 seconds, cross-client visibility remains governed predictably by the 5-second polling cadence across both focused and inactive browser tabs.
 
 ## 5.4 Pilot Usability Evaluation (Task Completion and SUS)
 
 ### 5.4.1 Study Protocol, Ethics, and Standardized Instrument
 
-Automated benchmarks evaluate functional correctness and server latency, but cannot assess whether human users navigate the workflow without confusion. To obtain preliminary evidence on ISO/IEC 25010 interaction capability (NFR-10) [11], a small-scale pilot usability evaluation was conducted on 11 December 2026 in person on campus at WSB Merito University in Wrocław with six university student participants (n = 6) operating the live AutoServis Pro web application on a desktop browser. Participation was voluntary; before beginning, each participant was briefed on the study purpose and gave verbal informed consent for their anonymized task timings, questionnaire ratings, and observational notes to be recorded and included in this thesis without personally identifiable information.
+Automated benchmarks evaluate functional correctness and server latency, but cannot assess whether human users navigate the workflow without confusion. To obtain preliminary evidence on ISO/IEC 25010 interaction capability (NFR-10) [11], a small-scale pilot usability evaluation was conducted on 11 December 2026 in person on campus at WSB Merito University in Wrocław with six university student participants (n = 6) operating the live AutoServis Pro web application on a desktop browser. All six participants (P1 through P6) were independent university students who had no prior involvement in designing, developing, testing, or authoring AutoServis Pro. Participation was voluntary; before beginning, each participant was briefed on the study purpose and gave verbal informed consent for their anonymized task timings, questionnaire ratings, and observational notes to be recorded and included in this thesis without personally identifiable information.
 
 Each participant received a brief verbal overview of the three workshop roles and then completed four representative operational tasks independently while completion times were timed with a stopwatch:
 
@@ -221,9 +221,9 @@ Table 5.7: Consolidated Verification Matrix for Non-Functional Requirements (NFR
 
 | NFR ID | Quality Target | Measured Evidence | Assessment |
 | :--- | :--- | :--- | :--- |
-| NFR-01 | Reads p95 <= 500 ms (jobs/dashboard) and <= 250 ms (history/search) over 25k jobs | Job filter 74.22 ms, plate search 95.73 ms, dashboard 98.08 ms, history 49.39 ms, customer search 41.23 ms (0 errors) | Met (synthetic local benchmark) |
-| NFR-02 | 25-line-item ACID invoicing p95 <= 1,000 ms under concurrent polling | p95 = 170.89 ms, p99 = 203.82 ms across 200 concurrent HTTP transactions (0 errors) | Met (synthetic local benchmark) |
-| NFR-03 | Cross-client status visibility <= 5 s (active and background tabs) | 5 s polling with background refetch; 75.9 to 112.3 ms request overhead in staggered trials (max 4,583.0 ms) | Met (bounded by polling design) |
+| NFR-01 | Reads p95 <= 500 ms (jobs/dashboard) and <= 250 ms (history/search) over 25k jobs | Job filter 22.12 ms, plate search 74.23 ms, dashboard 30.49 ms, history 15.80 ms, customer search 10.12 ms (0 errors) | Met (synthetic local benchmark) |
+| NFR-02 | 25-line-item ACID invoicing p95 <= 1,000 ms under concurrent polling | p95 = 49.27 ms, p99 = 69.02 ms across 200 concurrent HTTP transactions (0 errors) | Met (synthetic local benchmark) |
+| NFR-03 | Cross-client status visibility <= 5 s (active and background tabs) | 5 s polling with background refetch; 37.2 to 53.3 ms request overhead in staggered trials (max 4,552.8 ms) | Met (bounded by polling design) |
 | NFR-04 | Secure password hashing, opaque SHA-256 sessions, cookies, CSRF, proxy trust | TC-AUTH-01 to TC-AUTH-06, 2 proxy unit tests, and TC-HTTP-01 to TC-HTTP-04, 07, 08 succeeded | Met |
 | NFR-05 | 100% server-side RBAC and per-location isolation | TC-RBAC-01 to TC-RBAC-08, TC-LOC-01, and TC-HTTP-05 succeeded; finance null for technicians | Met |
 | NFR-06 | Zero lost updates, zero stale billings, zero duplicate/gapped invoices | TC-CONC-01 to TC-CONC-06 and TC-HTTP-06 succeeded (10-round race and 8-way numbering) | Met |
@@ -241,7 +241,7 @@ An objective engineering evaluation must explicitly examine the methodological b
 1. Synthetic benchmark data (external and construct validity): The 25,000-job and 67,000-line-item dataset used in Section 5.3 was generated programmatically with uniform distributions across vehicle brands, statuses, and item counts. Real multi-year workshop databases exhibit skewed customer repeat frequencies, longer free-text diagnostic notes, seasonal workload clustering, and table bloat from ongoing updates and deletions, which can affect PostgreSQL index selectivity and query plans differently than freshly analyzed synthetic rows.
 2. Single-machine loopback testbed (internal and external validity): As documented in Table 5.1, the Next.js server, the Dockerized PostgreSQL 16 database, and the benchmark client workers all ran on a single local laptop over loopback networking. This setup eliminates real LAN or Wi-Fi packet latency, TLS handshake overhead from an HTTPS reverse proxy, and realistic multi-device client rendering costs, while simultaneously causing the application, database, and load generator to compete for the same CPU cores and memory bandwidth.
 3. Small computer-literate student sample for usability (external validity): The pilot SUS evaluation in Section 5.4 involved six university students tested in a quiet campus setting rather than practicing automotive mechanics, service advisors, or workshop owners operating under noisy bay conditions, interruptions, or tablet ergonomics. High computer literacy among students tends to elevate SUS scores and shorten task times, and a sample of six participants cannot support statistical generalization to the broader SME workforce.
-4. Design-dependent NFR-03 propagation check (construct validity): Because periodic 5-second polling defines the visibility window structurally, the staggered trials in Section 5.3.3 primarily reflect the chosen phase offsets (0.5 s to 4.5 s) plus approximately 0.1 s of HTTP request latency. They confirm low server overhead within the polling budget rather than acting as an independent empirical proof of real-time push delivery; real browser tabs subject to aggressive operating-system sleep or power-saving policies could still experience slightly delayed timer callbacks outside a controlled benchmark.
+4. Design-dependent NFR-03 propagation check (construct validity): Because periodic 5-second polling defines the visibility window structurally, the staggered trials in Section 5.3.3 primarily reflect the chosen phase offsets (0.5 s to 4.5 s) plus approximately 0.05 s of HTTP request latency. They confirm low server overhead within the polling budget rather than acting as an independent empirical proof of real-time push delivery; real browser tabs subject to aggressive operating-system sleep or power-saving policies could still experience slightly delayed timer callbacks outside a controlled benchmark.
 5. Self-defined NFR thresholds and absence of a paper baseline (construct validity): The quantitative acceptance targets in Table 3.2 (250 ms, 500 ms, and 1,000 ms p95 latencies; 30-second history lookup; SUS mean of at least 70) were established internally for this project rather than derived from an external industry SLA or benchmarked directly against a live automotive workshop's existing paper records. Consequently, while the measurements show clear engineering headroom against the project's targets, they do not directly quantify percentage time savings compared to physical paper folders in an active repair shop.
 
 Recognizing these threats frames the Chapter 5 results accurately: the automated tests establish functional, security, and concurrency invariants on PostgreSQL 16, the HTTP benchmark characterizes end-to-end request behavior and lock-contention limits on a single-host 25,000-job workload, and the SUS pilot provides encouraging preliminary usability evidence that should be validated in a live workshop field study. Chapter 6 reviews these findings against the initial thesis objectives and outlines concrete lessons learned and future work.

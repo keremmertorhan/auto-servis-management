@@ -149,27 +149,27 @@ To illustrate how presentation caching, transport security, domain rules, optimi
 
 ```mermaid
 sequenceDiagram
-    participant UI as Browser Client (TanStack Query)
-    participant HTTP as API Transport Layer
-    participant SVC as Service and Domain Layer
+    participant UI as Browser<br/>(TanStack Query)
+    participant HTTP as API Transport<br/>Layer
+    participant SVC as Service &<br/>Domain Layer
     participant DB as PostgreSQL 16
 
-    UI->>HTTP: POST /api/jobs/:id/status (toStatus, version)
-    HTTP->>HTTP: Verify CSRF Origin and SHA-256 Session
-    HTTP->>SVC: Invoke changeStatus(actor, jobId, payload)
-    SVC->>SVC: Check RBAC permission and validate schema
+    UI->>HTTP: POST /api/jobs/:id/status<br/>(toStatus, version)
+    HTTP->>HTTP: Verify CSRF Origin<br/>and SHA-256 session
+    HTTP->>SVC: changeStatus(actor, id, body)
+    SVC->>SVC: Check RBAC & Zod schema
     SVC->>DB: BEGIN TRANSACTION
-    SVC->>DB: Load job (verify location and technician ownership)
-    SVC->>SVC: Verify FSM transition canTransition(from, to)
-    SVC->>DB: UPDATE service_jobs SET status, version=version+1 WHERE id and version match
-    alt 0 rows updated (concurrent modification)
+    SVC->>DB: Load job (location & tech check)
+    SVC->>SVC: Validate FSM transition
+    SVC->>DB: UPDATE service_jobs<br/>SET status, version=version+1<br/>WHERE id & version match
+    alt 0 rows updated (stale version)
         DB-->>SVC: count = 0
-        SVC-->>HTTP: ConflictError (409 VERSION_CONFLICT)
-        HTTP-->>UI: 409 JSON response (display warning and refetch job)
+        SVC-->>HTTP: 409 VERSION_CONFLICT
+        HTTP-->>UI: 409 JSON (refetch job)
     else 1 row updated
-        SVC->>DB: INSERT job_status_history and audit_logs
+        SVC->>DB: INSERT status history<br/>and audit log
         SVC->>DB: COMMIT
-        HTTP-->>UI: 200 OK with Server-Timing header (invalidate local queries)
+        HTTP-->>UI: 200 OK + Server-Timing<br/>(invalidate local caches)
     end
 ```
 
@@ -204,30 +204,30 @@ Figure 3.4 illustrates the exact transaction interleaving when a technician's st
 
 ```mermaid
 sequenceDiagram
-    participant T as Technician (loaded v=3)
-    participant A as Administrator (loaded v=3)
+    participant T as Technician<br/>(loaded v=3)
+    participant A as Administrator<br/>(loaded v=3)
     participant S as Service Layer
-    participant DB as PostgreSQL (job v=3, COMPLETED)
+    participant DB as PostgreSQL 16<br/>(v=3, COMPLETED)
 
-    par Simultaneous requests arrive
-        A->>S: POST /api/jobs/:id/invoice (version=3)
+    par Simultaneous requests
+        A->>S: POST /invoice<br/>(version=3)
     and
-        T->>S: POST /api/jobs/:id/status (toStatus=IN_PROGRESS, version=3)
+        T->>S: POST /status<br/>(IN_PROGRESS, v=3)
     end
 
-    Note over S,DB: Path A - Administrator acquires row lock first
-    S->>DB: BEGIN and SELECT service_jobs WHERE id=:id FOR UPDATE
-    Note over DB: Job row locked, Technician UPDATE waits until commit
-    S->>DB: Verify status=COMPLETED and version=3
-    S->>DB: Lock invoice_counters FOR UPDATE and reserve INV-YYYY-NNNNNN
-    S->>DB: INSERT invoice and immutable invoice_lines snapshot
-    S->>DB: UPDATE service_jobs SET status=INVOICED, version=4
-    S->>DB: INSERT job_status_history and audit_logs then COMMIT
+    Note over S,DB: Path A - Admin acquires row lock first
+    S->>DB: BEGIN & SELECT job FOR UPDATE
+    Note over DB: Row locked, Tech UPDATE waits
+    S->>DB: Check COMPLETED & version=3
+    S->>DB: Lock invoice_counters FOR UPDATE
+    S->>DB: INSERT invoice & line snapshots
+    S->>DB: UPDATE job INVOICED (version=4)
+    S->>DB: INSERT history, audit & COMMIT
 
-    Note over S,DB: Technician transaction resumes after lock release
-    S->>DB: UPDATE service_jobs SET status=IN_PROGRESS, version=4 WHERE id=:id AND version=3
-    DB-->>S: 0 rows matched (current version is 4, status is INVOICED)
-    S-->>T: 409 Conflict (VERSION_CONFLICT), client reloads INVOICED job
+    Note over S,DB: Tech resumes after lock release
+    S->>DB: UPDATE job WHERE id & version=3
+    DB-->>S: 0 rows (now v=4, INVOICED)
+    S-->>T: 409 VERSION_CONFLICT<br/>(client reloads job)
 ```
 
 Figure 3.4: Dual-Locking Concurrency Control Sequence for Job Mutation and Invoice Issuance
@@ -240,63 +240,30 @@ Every possible execution ordering under Figure 3.4 preserves a consistent databa
 
 ### 3.6.1 Entity-Relationship Model
 
-The persistence tier is modeled in PostgreSQL 16 as a 13-table relational schema designed for referential integrity, multi-year historical traceability, immutable financial records, and location-level isolation. Figure 3.5 presents the complete Entity-Relationship Diagram (ERD) showing primary keys (PK), foreign keys (FK), unique business keys (UK), cardinality constraints, and snapshot fields.
+The persistence tier is modeled in PostgreSQL 16 as a 13-table relational schema designed for referential integrity, multi-year historical traceability, immutable financial records, and location-level isolation. For print clarity, Figure 3.5 presents the seven core operational and billing entities (customers, vehicles, service jobs, parts, job line items, invoices, and invoice lines) with their primary keys (PK), foreign keys (FK), unique business keys (UK), cardinality constraints, and snapshot fields. The complete 13-table Entity-Relationship Diagram, including locations, users, sessions, status history, yearly invoice counters, and audit logs, is provided on a dedicated landscape page in Appendix C (Figure C.1).
 
 ```mermaid
 erDiagram
-    LOCATION ||--o{ USER : "employs"
-    LOCATION ||--o{ SERVICE_JOB : "handles"
-    USER ||--o{ SESSION : "authenticates"
-    USER ||--o{ SERVICE_JOB : "creates"
-    USER ||--o{ SERVICE_JOB : "assigned_to"
-    USER ||--o{ JOB_STATUS_HISTORY : "records"
-    USER ||--o{ INVOICE : "issues"
-    USER ||--o{ AUDIT_LOG : "performs"
+    direction LR
     CUSTOMER ||--o{ VEHICLE : "owns"
     VEHICLE ||--o{ SERVICE_JOB : "receives"
     SERVICE_JOB ||--o{ JOB_LINE_ITEM : "contains"
-    PART ||--o{ JOB_LINE_ITEM : "referenced_by"
-    SERVICE_JOB ||--o{ JOB_STATUS_HISTORY : "tracks"
+    PART ||--o{ JOB_LINE_ITEM : "priced_from"
     SERVICE_JOB ||--o{ INVOICE : "billed_by"
     INVOICE ||--o{ INVOICE_LINE : "itemizes"
 
-    LOCATION {
-        uuid id PK
-        string name UK
-        string address
-        timestamp created_at
-    }
-    USER {
-        uuid id PK
-        string username UK
-        string full_name
-        string password_hash
-        enum role
-        boolean is_active
-        uuid location_id FK
-    }
-    SESSION {
-        string id PK
-        uuid user_id FK
-        timestamp expires_at
-        timestamp created_at
-    }
     CUSTOMER {
         uuid id PK
         string full_name
         string phone
         string email
-        string address
     }
     VEHICLE {
         uuid id PK
         uuid customer_id FK
         string plate UK
         string vin UK
-        string brand
-        string model
-        int year
-        string color
+        string brand_model
     }
     PART {
         uuid id PK
@@ -310,80 +277,45 @@ erDiagram
         uuid vehicle_id FK
         uuid location_id FK
         uuid technician_id FK
-        uuid created_by_id FK
-        string description
-        int mileage
         enum status
         int version
-        timestamp created_at
-        timestamp completed_at
     }
     JOB_LINE_ITEM {
         uuid id PK
         uuid job_id FK
         uuid part_id FK
         enum type
-        string description
         decimal quantity
         decimal unit_price
-    }
-    JOB_STATUS_HISTORY {
-        uuid id PK
-        uuid job_id FK
-        enum from_status
-        enum to_status
-        uuid changed_by_id FK
-        timestamp changed_at
     }
     INVOICE {
         uuid id PK
         string number UK
         uuid job_id FK
-        uuid issued_by_id FK
         string customer_name
         string vehicle_plate
         enum status
-        decimal subtotal
-        decimal tax_rate
-        decimal tax_amount
         decimal total
-        timestamp issued_at
-        timestamp paid_at
-        timestamp voided_at
     }
     INVOICE_LINE {
         uuid id PK
         uuid invoice_id FK
-        enum type
         string description
         decimal quantity
         decimal unit_price
         decimal line_total
     }
-    INVOICE_COUNTER {
-        int year PK
-        int last_number
-    }
-    AUDIT_LOG {
-        uuid id PK
-        uuid user_id FK
-        string action
-        string entity_type
-        string entity_id
-        jsonb details
-        timestamp created_at
-    }
 ```
 
-Figure 3.5: Normalized 13-Table Entity-Relationship Diagram
+Figure 3.5: Core Operational and Billing Entity-Relationship Diagram (7 Core Tables)
 
-*Source: Own elaboration.*
+*Source: Own elaboration. Full 13-table schema appears in Appendix C (Figure C.1).*
 
-Deletion behavior across foreign keys in Figure 3.5 is configured defensively to preserve historical and accounting integrity: parent references on customers, vehicles, service jobs, invoices, and users restrict deletion so historical service records and issued bills cannot be orphaned or silently destroyed, whereas transient child entities such as active sessions cascade on user deletion and open job line items or status history entries bind strictly to their owning service job.
+Deletion behavior across foreign keys in Figure 3.5 and Figure C.1 is configured defensively to preserve historical and accounting integrity: parent references on customers, vehicles, service jobs, invoices, and users restrict deletion so historical service records and issued bills cannot be orphaned or silently destroyed, whereas transient child entities such as active sessions cascade on user deletion and open job line items or status history entries bind strictly to their owning service job.
 
 ### 3.6.2 Normalization Analysis and Intentional Snapshot Denormalization
 
-The schema in Figure 3.5 satisfies First, Second, and Third Normal Form (1NF to 3NF) across all operational master and transactional tables [9], [18]:
+The complete 13-table schema (Figure 3.5 and Appendix C, Figure C.1) satisfies First, Second, and Third Normal Form (1NF to 3NF) across all operational master and transactional tables [9], [18]:
 
 1. First Normal Form (1NF): Every attribute stores a single atomic value. Work line items and invoice lines are stored in dedicated child tables rather than embedded arrays, and status changes append discrete rows to the status history table instead of overwriting timestamp columns.
 2. Second Normal Form (2NF): Twelve tables use single-column surrogate UUID or token-hash primary keys and the yearly invoice counter table uses a single integer year primary key, preventing partial key dependencies.

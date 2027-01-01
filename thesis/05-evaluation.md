@@ -151,14 +151,7 @@ Table 5.5: Concurrent HTTP Benchmark Results (25,000 Jobs, 16 Polling Clients, 2
 
 Figure 5.1 visualizes the foreground p95 latencies from Table 5.5 against each workload's quantitative target on the 25,000-job dataset.
 
-```mermaid
-xychart-beta
-    title "Foreground HTTP p95 Latency vs. Acceptance Target (ms, 25,000 Jobs)"
-    x-axis ["Jobs Filter", "Plate Search", "Veh History", "Invoice 25L", "Cust Search", "Dashboard"]
-    y-axis "Latency (ms)" 0 --> 1050
-    bar [22.12, 74.23, 15.80, 49.27, 10.12, 30.49]
-    line [500, 500, 250, 1000, 250, 500]
-```
+![Foreground HTTP p95 Latency Compared to Per-Endpoint NFR Targets](figures/fig-5-1-benchmark.png)
 
 Figure 5.1: Foreground HTTP p95 Latency Compared to Per-Endpoint NFR Targets
 

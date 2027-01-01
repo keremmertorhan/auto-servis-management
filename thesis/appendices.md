@@ -98,3 +98,145 @@ Table B.2: Anonymized Raw Pilot Study Timings and SUS Item Ratings (n = 6, 11 De
 | P6 | University student | 77 | 39 | 30 | 15 | 5 | 2 | 5 | 2 | 5 | 1 | 5 | 2 | 5 | 1 | 92.5 |
 
 *Source: Own elaboration based on anonymized pilot study responses collected on 11 December 2026.*
+
+## Appendix C: Complete 13-Table Entity-Relationship Diagram
+
+Figure C.1 presents the complete 13-table PostgreSQL schema implemented in AutoServis Pro, expanding the core domain diagram shown in Section 3.6 (Figure 3.5) with the organizational, authentication, audit, and sequence-counter entities (locations, users, sessions, job status history, yearly invoice counters, and audit logs).
+
+```mermaid
+erDiagram
+    direction LR
+    LOCATION ||--o{ USER : "employs"
+    LOCATION ||--o{ SERVICE_JOB : "handles"
+    USER ||--o{ SESSION : "authenticates"
+    USER ||--o{ SERVICE_JOB : "creates"
+    USER ||--o{ SERVICE_JOB : "assigned_to"
+    USER ||--o{ JOB_STATUS_HISTORY : "records"
+    USER ||--o{ INVOICE : "issues"
+    USER ||--o{ AUDIT_LOG : "performs"
+    CUSTOMER ||--o{ VEHICLE : "owns"
+    VEHICLE ||--o{ SERVICE_JOB : "receives"
+    SERVICE_JOB ||--o{ JOB_LINE_ITEM : "contains"
+    PART ||--o{ JOB_LINE_ITEM : "referenced_by"
+    SERVICE_JOB ||--o{ JOB_STATUS_HISTORY : "tracks"
+    SERVICE_JOB ||--o{ INVOICE : "billed_by"
+    INVOICE ||--o{ INVOICE_LINE : "itemizes"
+
+    LOCATION {
+        uuid id PK
+        string name UK
+        string address
+        timestamp created_at
+    }
+    USER {
+        uuid id PK
+        string username UK
+        string full_name
+        string password_hash
+        enum role
+        boolean is_active
+        uuid location_id FK
+    }
+    SESSION {
+        string id PK
+        uuid user_id FK
+        timestamp expires_at
+        timestamp created_at
+    }
+    CUSTOMER {
+        uuid id PK
+        string full_name
+        string phone
+        string email
+        string address
+    }
+    VEHICLE {
+        uuid id PK
+        uuid customer_id FK
+        string plate UK
+        string vin UK
+        string brand
+        string model
+        int year
+        string color
+    }
+    PART {
+        uuid id PK
+        string sku UK
+        string name
+        decimal unit_price
+    }
+    SERVICE_JOB {
+        uuid id PK
+        int job_number UK
+        uuid vehicle_id FK
+        uuid location_id FK
+        uuid technician_id FK
+        uuid created_by_id FK
+        string description
+        int mileage
+        enum status
+        int version
+        timestamp created_at
+        timestamp completed_at
+    }
+    JOB_LINE_ITEM {
+        uuid id PK
+        uuid job_id FK
+        uuid part_id FK
+        enum type
+        string description
+        decimal quantity
+        decimal unit_price
+    }
+    JOB_STATUS_HISTORY {
+        uuid id PK
+        uuid job_id FK
+        enum from_status
+        enum to_status
+        uuid changed_by_id FK
+        timestamp changed_at
+    }
+    INVOICE {
+        uuid id PK
+        string number UK
+        uuid job_id FK
+        uuid issued_by_id FK
+        string customer_name
+        string vehicle_plate
+        enum status
+        decimal subtotal
+        decimal tax_rate
+        decimal tax_amount
+        decimal total
+        timestamp issued_at
+        timestamp paid_at
+        timestamp voided_at
+    }
+    INVOICE_LINE {
+        uuid id PK
+        uuid invoice_id FK
+        enum type
+        string description
+        decimal quantity
+        decimal unit_price
+        decimal line_total
+    }
+    INVOICE_COUNTER {
+        int year PK
+        int last_number
+    }
+    AUDIT_LOG {
+        uuid id PK
+        uuid user_id FK
+        string action
+        string entity_type
+        string entity_id
+        jsonb details
+        timestamp created_at
+    }
+```
+
+Figure C.1: Complete 13-Table Entity-Relationship Diagram
+
+*Source: Own elaboration.*
